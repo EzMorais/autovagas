@@ -1,0 +1,49 @@
+<div id="pipelineEstado"
+     {% if estado.rodando %}
+     hx-get="/pipeline/estado"
+     hx-trigger="every 600ms"
+     hx-swap="outerHTML"
+     {% endif %}>
+  <div class="between" style="margin-bottom: 10px;">
+    <div class="row">
+      <strong>Status da execução:</strong>
+      {% if estado.rodando %}
+      <span class="badge badge-ENTREVISTA">Executando...</span>
+      {% elif estado.erro %}
+      <span class="badge badge-err">Erro</span>
+      {% elif estado.concluida %}
+      <span class="badge badge-ok">Concluída</span>
+      {% else %}
+      <span class="badge badge-NOVA">Aguardando início</span>
+      {% endif %}
+    </div>
+    {% if estado.ultima_execucao %}
+    <span class="help">Última execução: {{ estado.ultima_execucao }}</span>
+    {% endif %}
+  </div>
+
+  {% if estado.erro %}
+  <div class="alert alert-err">{{ estado.erro }}</div>
+  {% endif %}
+
+  <div class="log-box" aria-live="polite">{% if estado.logs %}{{ estado.logs | join('\n') }}{% else %}Clique em "Rodar pipeline" para buscar, filtrar, gerar e auditar vagas com status NOVA.{% endif %}</div>
+
+  {% if estado.resumo %}
+  <div class="stats-grid" style="margin-top: 14px; margin-bottom: 0;">
+    <div class="stat-card st-TOTAL"><b>{{ estado.resumo.buscadas }}</b><span>Buscadas</span></div>
+    <div class="stat-card st-ENTREVISTA"><b>{{ estado.resumo.novas_salvas }}</b><span>Novas salvas</span></div>
+    <div class="stat-card st-PRONTA"><b>{{ estado.resumo.prontas }}</b><span>Prontas</span></div>
+    <div class="stat-card st-PULADA"><b>{{ estado.resumo.puladas }}</b><span>Puladas</span></div>
+    <div class="stat-card st-PENDENTE"><b>{{ estado.resumo.pendentes }}</b><span>Pendentes</span></div>
+    <div class="stat-card st-PENDENTE_REVISAO"><b>{{ estado.resumo.pendentes_revisao }}</b><span>Pendente revisão</span></div>
+  </div>
+  {% if estado.resumo.avisos %}
+  <div class="alert alert-warn" style="margin-top: 12px;">
+    <strong>Avisos:</strong>
+    <ul style="margin: 4px 0 0 18px;">
+      {% for aviso in estado.resumo.avisos %}<li>{{ aviso }}</li>{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  {% endif %}
+</div>

@@ -1,0 +1,130 @@
+{% extends "web/base.html" %}
+{% block title %}Regras – AutoVagas{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Regras de Filtragem e Estilo</h1>
+    <p class="sub">Configurações salvas em <code>regras.yaml</code>.</p>
+  </div>
+</div>
+
+<form method="post" action="/regras" class="stack">
+  <section class="grid-2">
+    <div class="card">
+      <h2>Local e modalidade</h2>
+      <div class="stack">
+        <div class="field">
+          <label for="cidades_aceitas">Cidades aceitas (1 por linha)</label>
+          <textarea id="cidades_aceitas" name="cidades_aceitas" rows="4">{{ regras.cidades_aceitas | join('\n') }}</textarea>
+        </div>
+        <div class="field">
+          <label>Modalidades aceitas</label>
+          <div class="row" style="gap: 14px; padding-top: 4px;">
+            {% for mod in ['presencial', 'hibrido', 'remoto'] %}
+            <label style="display: inline-flex; align-items: center; gap: 6px; color: var(--text);">
+              <input type="checkbox" name="modalidades_aceitas" value="{{ mod }}" style="width: auto;" {{ 'checked' if mod in regras.modalidades_aceitas else '' }}>
+              {{ mod }}
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="max_dias_publicacao">Dias máximos da publicação</label>
+            <input type="number" id="max_dias_publicacao" name="max_dias_publicacao" min="1" value="{{ regras.max_dias_publicacao if regras.max_dias_publicacao is not none else '' }}">
+          </div>
+          <div class="field">
+            <label for="limite_envios_dia">Limite diário de preparos/envios</label>
+            <input type="number" id="limite_envios_dia" name="limite_envios_dia" min="1" value="{{ regras.limite_envios_dia if regras.limite_envios_dia is not none else '' }}">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Bloqueios e exclusões</h2>
+      <div class="stack">
+        <div class="field">
+          <label for="empresas_bloqueadas">Empresas bloqueadas (1 por linha)</label>
+          <textarea id="empresas_bloqueadas" name="empresas_bloqueadas" rows="4">{{ regras.empresas_bloqueadas | join('\n') }}</textarea>
+        </div>
+        <div class="field">
+          <label for="tipos_vaga_excluidos">Tipos de vaga excluídos (1 por linha, ex.: estagio, temporario, pj)</label>
+          <textarea id="tipos_vaga_excluidos" name="tipos_vaga_excluidos" rows="3">{{ regras.tipos_vaga_excluidos | join('\n') }}</textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="between" style="margin-bottom: 12px;">
+      <div>
+        <h2 style="margin: 0;">Áreas e palavras-chave</h2>
+        <p class="sub">Uma vaga é aceita se contiver ao menos uma palavra-chave de uma área.</p>
+      </div>
+      <button class="btn btn-sm" type="button" onclick="addArea()">+ Adicionar área</button>
+    </div>
+    <div id="areasLista">
+      {% for area, kws in regras.areas.items() %}
+      <div class="repeat-item">
+        <div class="row">
+          <div class="field" style="flex: 1;"><label>Nome da área</label><input type="text" name="area_nome" value="{{ area }}" required></div>
+          <div class="field" style="flex: 2;"><label>Palavras-chave (separadas por vírgula)</label><input type="text" name="area_palavras" value="{{ kws | join(', ') }}"></div>
+          <button class="btn btn-sm btn-danger" type="button" onclick="this.closest('.repeat-item').remove()" style="margin-top: 18px;">Remover</button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Auditoria de texto e estilo</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="frases_proibidas">Frases proibidas (1 por linha)</label>
+        <textarea id="frases_proibidas" name="frases_proibidas" rows="4">{{ regras.frases_proibidas | join('\n') }}</textarea>
+      </div>
+      <div class="field">
+        <label for="frases_aprovadas">Frases aprovadas (1 por linha)</label>
+        <textarea id="frases_aprovadas" name="frases_aprovadas" rows="4">{{ regras.frases_aprovadas | join('\n') }}</textarea>
+      </div>
+      <div class="field">
+        <label for="tom">Tom do texto</label>
+        <input type="text" id="tom" name="tom" value="{{ regras.tom }}">
+      </div>
+      <div class="field">
+        <div class="form-grid">
+          <div class="field">
+            <label for="tamanho_resumo_min">Resumo mínimo (chars)</label>
+            <input type="number" id="tamanho_resumo_min" name="tamanho_resumo_min" min="10" value="{{ regras.tamanho_resumo_min }}">
+          </div>
+          <div class="field">
+            <label for="tamanho_resumo_max">Resumo máximo (chars)</label>
+            <input type="number" id="tamanho_resumo_max" name="tamanho_resumo_max" min="50" value="{{ regras.tamanho_resumo_max }}">
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="row">
+    <button class="btn btn-primary" type="submit">Salvar regras.yaml</button>
+  </div>
+</form>
+
+<template id="tplArea">
+  <div class="repeat-item">
+    <div class="row">
+      <div class="field" style="flex: 1;"><label>Nome da área</label><input type="text" name="area_nome" required></div>
+      <div class="field" style="flex: 2;"><label>Palavras-chave (separadas por vírgula)</label><input type="text" name="area_palavras"></div>
+      <button class="btn btn-sm btn-danger" type="button" onclick="this.closest('.repeat-item').remove()" style="margin-top: 18px;">Remover</button>
+    </div>
+  </div>
+</template>
+<script>
+function addArea() {
+  var tpl = document.getElementById("tplArea");
+  document.getElementById("areasLista").appendChild(tpl.content.cloneNode(true));
+}
+</script>
+{% endblock %}

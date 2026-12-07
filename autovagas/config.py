@@ -108,6 +108,7 @@ class Regras(BaseModel):
     limite_envios_dia: int | None = None
     tamanho_resumo_min: int = 80
     tamanho_resumo_max: int = 900
+    tipos_vaga_excluidos: list[str] = Field(default_factory=list)
 
     @field_validator("modalidades_aceitas", mode="before")
     @classmethod
@@ -203,3 +204,44 @@ def carregar_regras(caminho: Path = Path("regras.yaml")) -> Regras:
 def carregar_llm_config(caminho: Path = Path("llm.yaml")) -> LLMConfig:
     """Carrega e valida llm.yaml."""
     return LLMConfig.model_validate(_ler_yaml(caminho))
+
+
+def _escrever_yaml(dados: dict, caminho: Path, cabecalho: str = "") -> Path:
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    corpo = yaml.safe_dump(
+        dados,
+        allow_unicode=True,
+        sort_keys=False,
+        default_flow_style=False,
+    )
+    conteudo = f"{cabecalho.rstrip()}\n{corpo}" if cabecalho else corpo
+    caminho.write_text(conteudo, encoding="utf-8")
+    return caminho
+
+
+def salvar_perfil(perfil: Perfil, caminho: Path = Path("perfil.yaml")) -> Path:
+    """Valida e grava perfil.yaml."""
+    validado = Perfil.model_validate(perfil.model_dump())
+    return _escrever_yaml(validado.model_dump(), caminho)
+
+
+def salvar_regras(regras: Regras, caminho: Path = Path("regras.yaml")) -> Path:
+    """Valida e grava regras.yaml."""
+    validado = Regras.model_validate(regras.model_dump())
+    return _escrever_yaml(validado.model_dump(), caminho)
+
+
+def salvar_llm_config(cfg: LLMConfig, caminho: Path = Path("llm.yaml")) -> Path:
+    """Valida e grava llm.yaml sem jamais persistir segredos em texto claro."""
+    validado = LLMConfig.model_validate(cfg.model_dump())
+    dados = validado.model_dump(exclude_none=True)
+    provedores_limpos: dict[str, dict] = {}
+    for nome, prov in dados.get("provedores", {}).items():
+        limpo = {k: v for k, v in prov.items() if k != "nome" and v not in ("", None, {}, [])}
+        provedores_limpos[nome] = limpo
+    dados["provedores"] = provedores_limpos
+    return _escrever_yaml(
+        dados,
+        caminho,
+        cabecalho="# Nunca coloque chaves reais neste arquivo; use apenas nomes de variáveis de ambiente.",
+    )

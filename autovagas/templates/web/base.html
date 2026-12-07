@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}AutoVagas{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var qTema = params.get("tema");
+        var salvo = localStorage.getItem("autovagas-tema");
+        var tema = qTema || salvo;
+        if (tema === "escuro" || tema === "claro") {
+          document.documentElement.setAttribute("data-tema", tema);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">AV</span>
+        <span>AutoVagas</span>
+      </a>
+      <nav class="nav-links" id="navLinks">
+        <a href="/" class="{{ 'ativo' if pagina == 'painel' else '' }}">Painel</a>
+        <a href="/vagas" class="{{ 'ativo' if pagina == 'vagas' else '' }}">Vagas</a>
+        <a href="/pipeline" class="{{ 'ativo' if pagina == 'pipeline' else '' }}">Pipeline</a>
+        <a href="/perfil" class="{{ 'ativo' if pagina == 'perfil' else '' }}">Perfil</a>
+        <a href="/regras" class="{{ 'ativo' if pagina == 'regras' else '' }}">Regras</a>
+        <a href="/llms" class="{{ 'ativo' if pagina == 'llms' else '' }}">LLMs</a>
+      </nav>
+      <div class="topbar-actions">
+        <button class="btn btn-sm" id="temaBtn" type="button" title="Alternar tema claro/escuro">Tema</button>
+        <button class="btn btn-sm menu-toggle" id="menuBtn" type="button" aria-label="Abrir menu">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    {% if msg %}
+    <div class="alert alert-{{ msg_tipo or 'ok' }}">{{ msg }}</div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <script>
+    (function () {
+      var temaBtn = document.getElementById("temaBtn");
+      var root = document.documentElement;
+      function atualizarRotulo() {
+        var atual = root.getAttribute("data-tema");
+        if (!atual) {
+          atual = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro";
+        }
+        temaBtn.textContent = atual === "escuro" ? "Modo claro" : "Modo escuro";
+      }
+      if (temaBtn) {
+        atualizarRotulo();
+        temaBtn.addEventListener("click", function () {
+          var atual = root.getAttribute("data-tema");
+          if (!atual) {
+            atual = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "escuro" : "claro";
+          }
+          var proximo = atual === "escuro" ? "claro" : "escuro";
+          root.setAttribute("data-tema", proximo);
+          try { localStorage.setItem("autovagas-tema", proximo); } catch (e) {}
+          atualizarRotulo();
+        });
+      }
+      var menuBtn = document.getElementById("menuBtn");
+      var nav = document.getElementById("navLinks");
+      if (menuBtn && nav) {
+        menuBtn.addEventListener("click", function () {
+          nav.classList.toggle("aberta");
+        });
+      }
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

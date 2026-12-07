@@ -1,0 +1,153 @@
+{% extends "web/base.html" %}
+{% block title %}LLMs – AutoVagas{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Provedores e Papéis de LLM</h1>
+    <p class="sub">Chaves nunca são gravadas em <code>llm.yaml</code>: informe apenas o nome da variável de ambiente.</p>
+  </div>
+</div>
+
+<section class="card" style="margin-bottom: 16px;">
+  <h2>Provedores configurados</h2>
+  <div class="table-wrap" style="box-shadow: none;">
+    <table>
+      <thead>
+        <tr>
+          <th>Nome</th>
+          <th>Tipo</th>
+          <th>Modelo / Comando</th>
+          <th>Base URL</th>
+          <th>Variável da chave</th>
+          <th>Definida?</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in provedores %}
+        <tr>
+          <td><strong>{{ item.nome }}</strong></td>
+          <td><span class="badge badge-NOVA">{{ item.cfg.tipo }}</span></td>
+          <td><code>{{ item.cfg.modelo or (item.cfg.comando | join(' ') if item.cfg.comando is sequence and item.cfg.comando is not string else item.cfg.comando) or '-' }}</code></td>
+          <td><span class="help">{{ item.cfg.base_url or '-' }}</span></td>
+          <td><code>{{ item.cfg.api_key_env or '-' }}</code></td>
+          <td>
+            {% if item.precisa_chave %}
+              {% if item.env_definida %}
+              <span class="badge badge-ok">Sim</span>
+              {% else %}
+              <span class="badge badge-warn">Não</span>
+              {% endif %}
+            {% else %}
+              <span class="badge badge-NOVA">Não precisa</span>
+            {% endif %}
+          </td>
+          <td>
+            <div class="stack" style="gap: 6px;">
+              <div class="row" style="gap: 6px;">
+                <button class="btn btn-sm btn-primary"
+                        type="button"
+                        hx-post="/llms/testar/{{ item.nome }}"
+                        hx-target="#teste-{{ item.nome }}"
+                        hx-swap="innerHTML">
+                  Testar conexão
+                </button>
+                <a class="btn btn-sm" href="/llms?editar={{ item.nome }}#formProvedor">Editar</a>
+                <form method="post" action="/llms/excluir/{{ item.nome }}" onsubmit="return confirm('Remover provedor {{ item.nome }}?');">
+                  <button class="btn btn-sm btn-danger" type="submit">Excluir</button>
+                </form>
+              </div>
+              <div id="teste-{{ item.nome }}" class="help"></div>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" style="text-align: center; color: var(--muted);">Nenhum provedor cadastrado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="grid-2">
+  <div class="card" id="formProvedor">
+    <h2>{{ 'Editar provedor: ' + editando.nome if editando else 'Adicionar ou atualizar provedor' }}</h2>
+    <form method="post" action="/llms/provedor" class="form-grid">
+      <div class="field">
+        <label for="nome">Nome identificador *</label>
+        <input type="text" id="nome" name="nome" value="{{ editando.nome if editando else '' }}" placeholder="ex.: openai_padrao" required>
+      </div>
+      <div class="field">
+        <label for="tipo">Tipo *</label>
+        <select id="tipo" name="tipo">
+          {% set tipo_atual = editando.tipo if editando else 'openai' %}
+          {% for tp in ['openai', 'anthropic', 'gemini', 'ollama', 'cli', 'falso'] %}
+          <option value="{{ tp }}" {{ 'selected' if tipo_atual == tp else '' }}>{{ tp }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="modelo">Modelo</label>
+        <input type="text" id="modelo" name="modelo" value="{{ editando.modelo if editando else '' }}" placeholder="ex.: gpt-4o-mini">
+      </div>
+      <div class="field">
+        <label for="base_url">Base URL (opcional)</label>
+        <input type="text" id="base_url" name="base_url" value="{{ editando.base_url or '' if editando else '' }}" placeholder="https://api.openai.com/v1">
+      </div>
+      <div class="field">
+        <label for="api_key_env">Nome da variável de ambiente da chave</label>
+        <input type="text" id="api_key_env" name="api_key_env" value="{{ editando.api_key_env or '' if editando else '' }}" placeholder="ex.: OPENAI_API_KEY">
+        <span class="help">Nunca cole a chave real aqui; informe só o nome da variável.</span>
+      </div>
+      <div class="field">
+        <label for="comando">Comando CLI (apenas para tipo cli)</label>
+        <input type="text" id="comando" name="comando" value="{{ editando.comando | join(' ') if editando and editando.comando is sequence and editando.comando is not string else (editando.comando or '' if editando else '') }}" placeholder="ex.: opencode run -m modelo">
+      </div>
+      <div class="field">
+        <label for="temperatura">Temperatura</label>
+        <input type="number" step="0.1" min="0" max="2" id="temperatura" name="temperatura" value="{{ editando.temperatura if editando else 0.2 }}">
+      </div>
+      <div class="field">
+        <label for="timeout">Timeout (segundos)</label>
+        <input type="number" step="1" min="5" id="timeout" name="timeout" value="{{ editando.timeout if editando else 60 }}">
+      </div>
+      <div class="field full row">
+        <button class="btn btn-primary" type="submit">Salvar provedor</button>
+        {% if editando %}<a class="btn" href="/llms">Cancelar edição</a>{% endif %}
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Ordem de provedores por papel (fallback)</h2>
+    <p class="sub" style="margin-bottom: 12px;">Informe os nomes separados por vírgula em ordem de prioridade.</p>
+    <form method="post" action="/llms/papeis" class="stack">
+      <div class="field">
+        <label for="redator">Redator (gera currículos)</label>
+        <input type="text" id="redator" name="redator" value="{{ llm_cfg.papeis.redator | join(', ') }}" required>
+      </div>
+      <div class="field">
+        <label for="auditor">Auditor (verifica alucinações)</label>
+        <input type="text" id="auditor" name="auditor" value="{{ llm_cfg.papeis.auditor | join(', ') }}" required>
+      </div>
+      <div class="field">
+        <label for="extrator">Extrator (extrai campos de anúncios)</label>
+        <input type="text" id="extrator" name="extrator" value="{{ (llm_cfg.papeis.extrator or llm_cfg.papeis.redator) | join(', ') }}">
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="max_tentativas">Máximo de tentativas</label>
+          <input type="number" id="max_tentativas" name="max_tentativas" min="1" max="10" value="{{ llm_cfg.max_tentativas }}">
+        </div>
+        <div class="field">
+          <label for="backoff_inicial">Backoff inicial (s)</label>
+          <input type="number" step="0.1" min="0" id="backoff_inicial" name="backoff_inicial" value="{{ llm_cfg.backoff_inicial }}">
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn btn-primary" type="submit">Salvar papéis</button>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}

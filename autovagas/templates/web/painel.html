@@ -1,0 +1,96 @@
+{% extends "web/base.html" %}
+{% block title %}Painel – AutoVagas{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Painel de Candidaturas</h1>
+    <p class="sub">Candidato: <strong>{{ perfil.nome if perfil else 'Não configurado' }}</strong> · {{ total_vagas }} vaga(s) no banco</p>
+  </div>
+  <div class="row">
+    <a class="btn" href="/vagas?nova=1">+ Adicionar vaga</a>
+    <a class="btn btn-primary" href="/pipeline">Rodar pipeline</a>
+  </div>
+</div>
+
+<section class="stats-grid" aria-label="Resumo por status">
+  {% for card in cards %}
+  <a class="stat-card st-{{ card.chave }}" href="{{ card.href }}">
+    <b>{{ card.total }}</b>
+    <span>{{ card.titulo }}</span>
+  </a>
+  {% endfor %}
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="between">
+      <h2>Envios e preparos por dia</h2>
+      <span class="help">Últimos {{ grafico_dias|length }} dias</span>
+    </div>
+    <svg class="chart-svg" viewBox="0 0 520 210" role="img" aria-label="Gráfico de envios por dia">
+      <line x1="36" y1="168" x2="504" y2="168" stroke="var(--border)" stroke-width="1"/>
+      {% for barra in grafico_dias %}
+      <g>
+        <rect x="{{ barra.x }}" y="{{ barra.y }}" width="{{ barra.w }}" height="{{ barra.h }}" rx="4" fill="var(--accent)"/>
+        <text x="{{ barra.cx }}" y="{{ barra.y - 6 }}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">{{ barra.valor }}</text>
+        <text x="{{ barra.cx }}" y="186" text-anchor="middle" font-size="10.5" fill="var(--muted)">{{ barra.label }}</text>
+      </g>
+      {% endfor %}
+    </svg>
+  </div>
+
+  <div class="card">
+    <div class="between">
+      <h2>Vagas por área</h2>
+      <span class="help">Classificação por palavras-chave</span>
+    </div>
+    {% if grafico_areas %}
+    <svg class="chart-svg" viewBox="0 0 520 {{ 34 + grafico_areas|length * 36 }}" role="img" aria-label="Gráfico de vagas por área">
+      {% for item in grafico_areas %}
+      <g transform="translate(0, {{ loop.index0 * 36 + 12 }})">
+        <text x="4" y="18" font-size="12" font-weight="600" fill="var(--text)">{{ item.nome }}</text>
+        <rect x="135" y="4" width="330" height="20" rx="5" fill="var(--muted-soft)"/>
+        <rect x="135" y="4" width="{{ item.w }}" height="20" rx="5" fill="var(--info)"/>
+        <text x="476" y="18" text-anchor="start" font-size="12" font-weight="700" fill="var(--text)">{{ item.valor }}</text>
+      </g>
+      {% endfor %}
+    </svg>
+    {% else %}
+    <p class="sub">Nenhuma vaga classificada ainda.</p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="card">
+  <div class="between" style="margin-bottom: 12px;">
+    <div>
+      <h2 style="margin: 0;">Próximas ações</h2>
+      <p class="sub">Pendências que dependem de revisão ou ação manual sua.</p>
+    </div>
+    <a class="btn btn-sm" href="/vagas">Ver todas</a>
+  </div>
+  {% if proximas_acoes %}
+  <div class="action-list">
+    {% for acao in proximas_acoes %}
+    <div class="action-item">
+      <div style="flex: 1; min-width: 240px;">
+        <div class="row" style="margin-bottom: 3px;">
+          <span class="badge badge-{{ acao.status }}">{{ acao.status_label }}</span>
+          <strong><a href="/vagas/{{ acao.id }}">{{ acao.empresa }} – {{ acao.titulo }}</a></strong>
+        </div>
+        <div class="help">{{ acao.motivo }}</div>
+      </div>
+      <div class="row">
+        {% if acao.link_valido %}
+        <a class="btn btn-sm" href="{{ acao.link_valido }}" target="_blank" rel="noopener noreferrer">Abrir anúncio</a>
+        {% endif %}
+        <a class="btn btn-sm btn-primary" href="/vagas/{{ acao.id }}">Detalhes</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="sub">Nenhuma ação pendente no momento.</p>
+  {% endif %}
+</section>
+{% endblock %}

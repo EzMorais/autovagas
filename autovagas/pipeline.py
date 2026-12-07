@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import platform
 import re
 import subprocess
 import webbrowser
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -145,38 +147,51 @@ def rodar_pipeline(
     pasta_saida: Path = Path("saida"),
     max_rodadas: int = 2,
     gerar_pdf: bool = True,
+    log_fn: Callable[[str], None] | None = None,
 ) -> ResumoPipeline:
     """Executa buscar -> filtrar -> gerar -> auditar -> marcar PRONTA/PENDENTE_REVISAO/PULADA."""
     resumo = ResumoPipeline()
 
+    def _log(msg: str) -> None:
+        if log_fn is not None:
+            log_fn(msg)
+
     # 1. Buscar vagas em fontes configuradas
     for fonte in fontes or []:
+        _log(f"Buscando vagas na fonte '{fonte.nome}'...")
         encontradas = fonte.buscar(regras)
         resumo.buscadas += len(encontradas)
+        novas_fonte = 0
         for vaga in encontradas:
             if repo.existe_duplicata(vaga):
                 continue
             repo.adicionar(vaga)
             resumo.novas_salvas += 1
+            novas_fonte += 1
+        _log(f"Fonte '{fonte.nome}': {len(encontradas)} encontrada(s), {novas_fonte} nova(s).")
 
     # 2. Processar todas as vagas com status NOVA
     pendentes_processar = list(reversed(repo.listar(status="NOVA")))
+    _log(f"Vagas com status NOVA para processar: {len(pendentes_processar)}.")
     envios_hoje = repo.contar_envios_hoje()
 
     for vaga in pendentes_processar:
         assert vaga.id is not None
 
         if regras.limite_envios_dia is not None and envios_hoje >= regras.limite_envios_dia:
-            resumo.avisos.append(
-                f"Limite diário de {regras.limite_envios_dia} envios/preparos atingido."
-            )
+            msg_lim = f"Limite diário de {regras.limite_envios_dia} envios/preparos atingido."
+            resumo.avisos.append(msg_lim)
+            _log(msg_lim)
             break
+
+        _log(f"Processando vaga #{vaga.id}: {vaga.empresa} – {vaga.titulo}...")
 
         # Filtragem pelas regras (sem marcar duplicata contra si mesmo porque vaga.id está preenchido)
         resultado_filtro = filtrar_vaga(vaga, regras, repo=repo)
         if not resultado_filtro.aceita:
             repo.atualizar_status(vaga.id, "PULADA", observacao=resultado_filtro.motivo)
             resumo.puladas += 1
+            _log(f"  -> PULADA: {resultado_filtro.motivo}")
             continue
 
         # Bloqueios éticos/técnicos (captcha, testes de personalidade, criação de senha, pagos)
@@ -184,9 +199,11 @@ def rodar_pipeline(
         if bloqueio:
             repo.atualizar_status(vaga.id, "PENDENTE", observacao=bloqueio)
             resumo.pendentes += 1
+            _log(f"  -> PENDENTE: {bloqueio}")
             continue
 
         # Geração + Auditoria
+        _log(f"  Gerando e auditando currículo para vaga #{vaga.id}...")
         aud = gerar_e_auditar_curriculo(
             perfil=perfil,
             vaga=vaga,
@@ -205,6 +222,19 @@ def rodar_pipeline(
         )
         if aviso_pdf and aviso_pdf not in resumo.avisos:
             resumo.avisos.append(aviso_pdf)
+            _log(f"  Aviso PDF: {aviso_pdf}")
+
+        auditoria_payload = json.dumps(
+            {
+                "aprovado": aud.aprovado,
+                "rodadas": aud.rodadas,
+                "problemas_regras": aud.problemas_regras,
+                "problemas_llm": aud.problemas_llm,
+                "problemas": aud.problemas,
+            },
+            ensure_ascii=False,
+        )
+        curriculo_payload = aud.conteudo.model_dump_json()
 
         if aud.aprovado:
             obs = f"Aprovado na auditoria em {aud.rodadas} rodada(s)."
@@ -214,9 +244,12 @@ def rodar_pipeline(
                 observacao=obs,
                 curriculo_html=str(html_path),
                 curriculo_pdf=str(pdf_path) if pdf_path else "",
+                curriculo_json=curriculo_payload,
+                auditoria_json=auditoria_payload,
             )
             resumo.prontas += 1
             envios_hoje += 1
+            _log(f"  -> PRONTA: {obs}")
         else:
             obs = "Revisão necessária: " + "; ".join(aud.problemas)
             repo.atualizar_status(
@@ -225,7 +258,14 @@ def rodar_pipeline(
                 observacao=obs,
                 curriculo_html=str(html_path),
                 curriculo_pdf=str(pdf_path) if pdf_path else "",
+                curriculo_json=curriculo_payload,
+                auditoria_json=auditoria_payload,
             )
             resumo.pendentes_revisao += 1
+            _log(f"  -> PENDENTE_REVISAO: {obs}")
 
+    _log(
+        f"Concluído: prontas={resumo.prontas}, puladas={resumo.puladas}, "
+        f"pendentes={resumo.pendentes}, pendente_revisao={resumo.pendentes_revisao}."
+    )
     return resumo

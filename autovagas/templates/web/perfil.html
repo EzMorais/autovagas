@@ -1,0 +1,244 @@
+{% extends "web/base.html" %}
+{% block title %}Perfil – AutoVagas{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Perfil do Candidato</h1>
+    <p class="sub">Fatos verificáveis salvos em <code>perfil.yaml</code>. Apenas estes dados podem ser usados nos currículos.</p>
+  </div>
+</div>
+
+<form method="post" action="/perfil" class="stack">
+  <section class="card">
+    <h2>Contato e apresentação</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="nome">Nome completo *</label>
+        <input type="text" id="nome" name="nome" value="{{ perfil.nome }}" required>
+      </div>
+      <div class="field">
+        <label for="cidade">Cidade/UF *</label>
+        <input type="text" id="cidade" name="cidade" value="{{ perfil.cidade }}" required>
+      </div>
+      <div class="field">
+        <label for="telefone">Telefone</label>
+        <input type="text" id="telefone" name="telefone" value="{{ perfil.telefone }}">
+      </div>
+      <div class="field">
+        <label for="email">E-mail</label>
+        <input type="email" id="email" name="email" value="{{ perfil.email }}">
+      </div>
+      <div class="field">
+        <label for="linkedin">LinkedIn</label>
+        <input type="text" id="linkedin" name="linkedin" value="{{ perfil.linkedin }}">
+      </div>
+      <div class="field">
+        <label for="portfolio">Portfólio / GitHub</label>
+        <input type="text" id="portfolio" name="portfolio" value="{{ perfil.portfolio }}">
+      </div>
+      <div class="field full">
+        <label for="objetivo_padrao">Objetivo padrão</label>
+        <input type="text" id="objetivo_padrao" name="objetivo_padrao" value="{{ perfil.objetivo_padrao }}">
+      </div>
+      <div class="field full">
+        <label for="resumo_padrao">Resumo padrão</label>
+        <textarea id="resumo_padrao" name="resumo_padrao" rows="3">{{ perfil.resumo_padrao }}</textarea>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="between" style="margin-bottom: 12px;">
+      <h2 style="margin: 0;">Experiências profissionais</h2>
+      <button class="btn btn-sm" type="button" onclick="addBloco('expLista', 'tplExp')">+ Adicionar experiência</button>
+    </div>
+    <div id="expLista">
+      {% for exp in perfil.experiencias %}
+      <div class="repeat-item">
+        <div class="between" style="margin-bottom: 8px;">
+          <strong>Experiência</strong>
+          <button class="btn btn-sm btn-danger" type="button" onclick="this.closest('.repeat-item').remove()">Remover</button>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label>Cargo</label><input type="text" name="exp_cargo" value="{{ exp.cargo }}" required></div>
+          <div class="field"><label>Empresa</label><input type="text" name="exp_empresa" value="{{ exp.empresa }}" required></div>
+          <div class="field"><label>Local</label><input type="text" name="exp_local" value="{{ exp.local }}"></div>
+          <div class="field"><label>Período</label><input type="text" name="exp_periodo" value="{{ exp.periodo }}" required></div>
+          <div class="field full"><label>Atividades (1 por linha)</label><textarea name="exp_atividades" rows="3">{{ exp.atividades | join('\n') }}</textarea></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="between" style="margin-bottom: 12px;">
+      <h2 style="margin: 0;">Formação acadêmica</h2>
+      <button class="btn btn-sm" type="button" onclick="addBloco('formLista', 'tplForm')">+ Adicionar formação</button>
+    </div>
+    <div id="formLista">
+      {% for f in perfil.formacao %}
+      <div class="repeat-item">
+        <div class="between" style="margin-bottom: 8px;">
+          <strong>Formação</strong>
+          <button class="btn btn-sm btn-danger" type="button" onclick="this.closest('.repeat-item').remove()">Remover</button>
+        </div>
+        <div class="grid-3">
+          <div class="field"><label>Curso</label><input type="text" name="form_curso" value="{{ f.curso }}" required></div>
+          <div class="field"><label>Instituição</label><input type="text" name="form_instituicao" value="{{ f.instituicao }}" required></div>
+          <div class="field"><label>Período</label><input type="text" name="form_periodo" value="{{ f.periodo }}"></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="between" style="margin-bottom: 12px;">
+      <h2 style="margin: 0;">Competências</h2>
+      <button class="btn btn-sm" type="button" onclick="addBloco('compLista', 'tplComp')">+ Adicionar grupo</button>
+    </div>
+    <div id="compLista">
+      {% for c in perfil.competencias %}
+      <div class="repeat-item">
+        <div class="between" style="margin-bottom: 8px;">
+          <strong>Grupo de competências</strong>
+          <button class="btn btn-sm btn-danger" type="button" onclick="this.closest('.repeat-item').remove()">Remover</button>
+        </div>
+        <div class="form-grid">
+          <div class="field"><label>Título do grupo</label><input type="text" name="comp_titulo" value="{{ c.titulo }}" required></div>
+          <div class="field"><label>Itens (separados por vírgula ou linha)</label><input type="text" name="comp_itens" value="{{ c.itens | join(', ') }}"></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <div class="between" style="margin-bottom: 12px;">
+        <h2 style="margin: 0;">Idiomas</h2>
+        <button class="btn btn-sm" type="button" onclick="addBloco('idiLista', 'tplIdioma')">+ Adicionar idioma</button>
+      </div>
+      <div id="idiLista">
+        {% for i in perfil.idiomas %}
+        <div class="repeat-item">
+          <div class="row">
+            <div class="field" style="flex: 1;"><label>Idioma</label><input type="text" name="idioma_nome" value="{{ i.idioma }}" required></div>
+            <div class="field" style="flex: 1;"><label>Nível</label><input type="text" name="idioma_nivel" value="{{ i.nivel }}" required></div>
+            <button class="btn btn-sm btn-danger" type="button" onclick="this.closest('.repeat-item').remove()" style="margin-top: 18px;">Remover</button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Certificados e projetos</h2>
+      <div class="stack">
+        <div class="field">
+          <label for="certificados">Certificados (1 por linha)</label>
+          <textarea id="certificados" name="certificados" rows="3">{{ perfil.certificados | join('\n') }}</textarea>
+        </div>
+        <div class="field">
+          <label for="projetos_texto">Projetos (formato "Nome: descrição", 1 por linha)</label>
+          <textarea id="projetos_texto" name="projetos_texto" rows="3">{% for p in perfil.projetos %}{{ p.nome }}: {{ p.descricao if p.descricao is string else p.descricao | join('; ') }}{% if not loop.last %}&#10;{% endif %}{% endfor %}</textarea>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="between" style="margin-bottom: 12px;">
+      <div>
+        <h2 style="margin: 0;">Respostas autorizadas</h2>
+        <p class="sub">Respostas padrão para formulários (disponibilidade, pretensão salarial, etc.).</p>
+      </div>
+      <button class="btn btn-sm" type="button" onclick="addBloco('respLista', 'tplResp')">+ Adicionar resposta</button>
+    </div>
+    <div id="respLista">
+      {% for chave, val in perfil.respostas_comuns.items() %}
+      <div class="repeat-item">
+        <div class="row">
+          <div class="field" style="flex: 1;"><label>Pergunta / chave</label><input type="text" name="resp_chave" value="{{ chave }}" required></div>
+          <div class="field" style="flex: 2;"><label>Resposta autorizada</label><input type="text" name="resp_valor" value="{{ val }}" required></div>
+          <button class="btn btn-sm btn-danger" type="button" onclick="this.closest('.repeat-item').remove()" style="margin-top: 18px;">Remover</button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="row">
+    <button class="btn btn-primary" type="submit">Salvar perfil.yaml</button>
+  </div>
+</form>
+
+<template id="tplExp">
+  <div class="repeat-item">
+    <div class="between" style="margin-bottom: 8px;">
+      <strong>Experiência</strong>
+      <button class="btn btn-sm btn-danger" type="button" onclick="this.closest('.repeat-item').remove()">Remover</button>
+    </div>
+    <div class="form-grid">
+      <div class="field"><label>Cargo</label><input type="text" name="exp_cargo" required></div>
+      <div class="field"><label>Empresa</label><input type="text" name="exp_empresa" required></div>
+      <div class="field"><label>Local</label><input type="text" name="exp_local"></div>
+      <div class="field"><label>Período</label><input type="text" name="exp_periodo" required></div>
+      <div class="field full"><label>Atividades (1 por linha)</label><textarea name="exp_atividades" rows="3"></textarea></div>
+    </div>
+  </div>
+</template>
+<template id="tplForm">
+  <div class="repeat-item">
+    <div class="between" style="margin-bottom: 8px;">
+      <strong>Formação</strong>
+      <button class="btn btn-sm btn-danger" type="button" onclick="this.closest('.repeat-item').remove()">Remover</button>
+    </div>
+    <div class="grid-3">
+      <div class="field"><label>Curso</label><input type="text" name="form_curso" required></div>
+      <div class="field"><label>Instituição</label><input type="text" name="form_instituicao" required></div>
+      <div class="field"><label>Período</label><input type="text" name="form_periodo"></div>
+    </div>
+  </div>
+</template>
+<template id="tplComp">
+  <div class="repeat-item">
+    <div class="between" style="margin-bottom: 8px;">
+      <strong>Grupo de competências</strong>
+      <button class="btn btn-sm btn-danger" type="button" onclick="this.closest('.repeat-item').remove()">Remover</button>
+    </div>
+    <div class="form-grid">
+      <div class="field"><label>Título do grupo</label><input type="text" name="comp_titulo" required></div>
+      <div class="field"><label>Itens (separados por vírgula)</label><input type="text" name="comp_itens"></div>
+    </div>
+  </div>
+</template>
+<template id="tplIdioma">
+  <div class="repeat-item">
+    <div class="row">
+      <div class="field" style="flex: 1;"><label>Idioma</label><input type="text" name="idioma_nome" required></div>
+      <div class="field" style="flex: 1;"><label>Nível</label><input type="text" name="idioma_nivel" required></div>
+      <button class="btn btn-sm btn-danger" type="button" onclick="this.closest('.repeat-item').remove()" style="margin-top: 18px;">Remover</button>
+    </div>
+  </div>
+</template>
+<template id="tplResp">
+  <div class="repeat-item">
+    <div class="row">
+      <div class="field" style="flex: 1;"><label>Pergunta / chave</label><input type="text" name="resp_chave" required></div>
+      <div class="field" style="flex: 2;"><label>Resposta autorizada</label><input type="text" name="resp_valor" required></div>
+      <button class="btn btn-sm btn-danger" type="button" onclick="this.closest('.repeat-item').remove()" style="margin-top: 18px;">Remover</button>
+    </div>
+  </div>
+</template>
+<script>
+function addBloco(containerId, tplId) {
+  var tpl = document.getElementById(tplId);
+  var dest = document.getElementById(containerId);
+  if (tpl && dest) {
+    dest.appendChild(tpl.content.cloneNode(true));
+  }
+}
+</script>
+{% endblock %}

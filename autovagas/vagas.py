@@ -49,6 +49,8 @@ class Vaga(BaseModel):
     observacao: str = ""
     curriculo_html: str = ""
     curriculo_pdf: str = ""
+    curriculo_json: str = ""
+    auditoria_json: str = ""
     criado_em: str = ""
     atualizado_em: str = ""
 

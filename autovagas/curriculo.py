@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 import importlib.resources
 import warnings
 from pathlib import Path
@@ -122,6 +123,14 @@ def _diretorio_templates() -> Path:
     return Path(str(importlib.resources.files("autovagas").joinpath("templates")))
 
 
+@lru_cache(maxsize=1)
+def _jinja_env_curriculo() -> Environment:
+    return Environment(
+        loader=FileSystemLoader(str(_diretorio_templates())),
+        autoescape=select_autoescape(["html"]),
+    )
+
+
 def renderizar_html(
     perfil: Perfil,
     conteudo: CurriculoGerado,
@@ -129,11 +138,10 @@ def renderizar_html(
 ) -> Path:
     """Renderiza o currículo HTML limpo de 1 página a partir do template Jinja2."""
     destino_html.parent.mkdir(parents=True, exist_ok=True)
-    env = Environment(
-        loader=FileSystemLoader(str(_diretorio_templates())),
-        autoescape=select_autoescape(["html"]),
+    html_txt = _jinja_env_curriculo().get_template("curriculo.html").render(
+        perfil=perfil,
+        conteudo=conteudo,
     )
-    html_txt = env.get_template("curriculo.html").render(perfil=perfil, conteudo=conteudo)
     destino_html.write_text(html_txt, encoding="utf-8")
     return destino_html
 

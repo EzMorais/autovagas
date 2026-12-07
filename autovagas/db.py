@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 import csv
 import sqlite3
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 
@@ -37,10 +39,15 @@ class RepositorioVagas:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._inicializar()
 
-    def _conectar(self) -> sqlite3.Connection:
+    @contextmanager
+    def _conectar(self) -> Iterator[sqlite3.Connection]:
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _inicializar(self) -> None:
         with self._conectar() as conn:
@@ -60,11 +67,20 @@ class RepositorioVagas:
                     observacao TEXT NOT NULL DEFAULT '',
                     curriculo_html TEXT NOT NULL DEFAULT '',
                     curriculo_pdf TEXT NOT NULL DEFAULT '',
+                    curriculo_json TEXT NOT NULL DEFAULT '',
+                    auditoria_json TEXT NOT NULL DEFAULT '',
                     criado_em TEXT NOT NULL,
                     atualizado_em TEXT NOT NULL
                 )
                 """
             )
+            colunas_existentes = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(vagas)").fetchall()
+            }
+            for col in ("curriculo_json", "auditoria_json"):
+                if col not in colunas_existentes:
+                    conn.execute(f"ALTER TABLE vagas ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
 
     @staticmethod
     def _row_para_vaga(row: sqlite3.Row) -> Vaga:
@@ -82,6 +98,8 @@ class RepositorioVagas:
             observacao=row["observacao"],
             curriculo_html=row["curriculo_html"],
             curriculo_pdf=row["curriculo_pdf"],
+            curriculo_json=row["curriculo_json"] if "curriculo_json" in row.keys() else "",
+            auditoria_json=row["auditoria_json"] if "auditoria_json" in row.keys() else "",
             criado_em=row["criado_em"],
             atualizado_em=row["atualizado_em"],
         )
@@ -96,8 +114,8 @@ class RepositorioVagas:
                 INSERT INTO vagas (
                     empresa, titulo, cidade, modalidade, link, fonte, descricao,
                     data_publicacao, status, observacao, curriculo_html, curriculo_pdf,
-                    criado_em, atualizado_em
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    curriculo_json, auditoria_json, criado_em, atualizado_em
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     vaga.empresa,
@@ -112,6 +130,8 @@ class RepositorioVagas:
                     vaga.observacao,
                     vaga.curriculo_html,
                     vaga.curriculo_pdf,
+                    vaga.curriculo_json,
+                    vaga.auditoria_json,
                     vaga.criado_em or agora,
                     vaga.atualizado_em or agora,
                 ),
@@ -144,6 +164,8 @@ class RepositorioVagas:
         observacao: str | None = None,
         curriculo_html: str | None = None,
         curriculo_pdf: str | None = None,
+        curriculo_json: str | None = None,
+        auditoria_json: str | None = None,
     ) -> Vaga:
         """Atualiza status e metadados opcionais de uma vaga."""
         status_norm = status.strip().upper()
@@ -158,17 +180,90 @@ class RepositorioVagas:
         nova_obs = atual.observacao if observacao is None else observacao
         novo_html = atual.curriculo_html if curriculo_html is None else curriculo_html
         novo_pdf = atual.curriculo_pdf if curriculo_pdf is None else curriculo_pdf
+        novo_cjson = atual.curriculo_json if curriculo_json is None else curriculo_json
+        novo_ajson = atual.auditoria_json if auditoria_json is None else auditoria_json
 
         with self._conectar() as conn:
             conn.execute(
                 """
                 UPDATE vagas
-                SET status = ?, observacao = ?, curriculo_html = ?, curriculo_pdf = ?, atualizado_em = ?
+                SET status = ?, observacao = ?, curriculo_html = ?, curriculo_pdf = ?,
+                    curriculo_json = ?, auditoria_json = ?, atualizado_em = ?
                 WHERE id = ?
                 """,
-                (status_norm, nova_obs, novo_html, novo_pdf, agora, vaga_id),
+                (status_norm, nova_obs, novo_html, novo_pdf, novo_cjson, novo_ajson, agora, vaga_id),
             )
         return self.obter(vaga_id)  # type: ignore[return-value]
+
+    def atualizar_vaga(
+        self,
+        vaga_id: int,
+        *,
+        empresa: str,
+        titulo: str,
+        cidade: str = "",
+        modalidade: str = "",
+        link: str = "",
+        fonte: str = "manual",
+        descricao: str = "",
+        data_publicacao: str | None = None,
+        status: str | None = None,
+        observacao: str | None = None,
+    ) -> Vaga:
+        """Atualiza os campos editáveis de uma vaga existente."""
+        atual = self.obter(vaga_id)
+        if atual is None:
+            raise KeyError(f"Vaga #{vaga_id} não encontrada.")
+
+        validada = Vaga(
+            id=vaga_id,
+            empresa=empresa.strip(),
+            titulo=titulo.strip(),
+            cidade=cidade.strip(),
+            modalidade=modalidade.strip(),
+            link=link.strip(),
+            fonte=fonte.strip() or "manual",
+            descricao=descricao.strip(),
+            data_publicacao=data_publicacao or None,
+            status=status or atual.status,
+            observacao=atual.observacao if observacao is None else observacao,
+        )
+        if status is not None and status.strip().upper() not in STATUS_VALIDOS:
+            raise ValueError(f"Status inválido '{status}'. Válidos: {', '.join(STATUS_VALIDOS)}")
+
+        agora = datetime.now().isoformat(timespec="seconds")
+        data_str = validada.data_publicacao.isoformat() if validada.data_publicacao else ""
+        with self._conectar() as conn:
+            conn.execute(
+                """
+                UPDATE vagas
+                SET empresa = ?, titulo = ?, cidade = ?, modalidade = ?, link = ?,
+                    fonte = ?, descricao = ?, data_publicacao = ?, status = ?,
+                    observacao = ?, atualizado_em = ?
+                WHERE id = ?
+                """,
+                (
+                    validada.empresa,
+                    validada.titulo,
+                    validada.cidade,
+                    validada.modalidade,
+                    validada.link,
+                    validada.fonte,
+                    validada.descricao,
+                    data_str,
+                    validada.status,
+                    validada.observacao,
+                    agora,
+                    vaga_id,
+                ),
+            )
+        return self.obter(vaga_id)  # type: ignore[return-value]
+
+    def excluir(self, vaga_id: int) -> bool:
+        """Remove uma vaga pelo ID."""
+        with self._conectar() as conn:
+            cur = conn.execute("DELETE FROM vagas WHERE id = ?", (vaga_id,))
+        return cur.rowcount > 0
 
     def existe_duplicata(self, vaga: Vaga) -> bool:
         """Verifica se já existe vaga com mesmo link ou mesma (empresa, título, cidade)."""

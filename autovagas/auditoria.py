@@ -51,6 +51,8 @@ class ResultadoAuditoria:
     conteudo: CurriculoGerado
     problemas: list[str] = field(default_factory=list)
     rodadas: int = 1
+    problemas_regras: list[str] = field(default_factory=list)
+    problemas_llm: list[str] = field(default_factory=list)
 
 
 def _texto_autorizado(perfil: Perfil, regras: Regras) -> str:
@@ -195,6 +197,8 @@ def gerar_e_auditar_curriculo(
     """Executa geração + auditoria determinística + auditoria por LLM até aprovação ou limite."""
     max_rodadas = max(1, max_rodadas)
     problemas_pendentes: list[str] = []
+    problemas_det_ult: list[str] = []
+    problemas_llm_ult: list[str] = []
     conteudo_atual: CurriculoGerado | None = None
 
     for rodada in range(1, max_rodadas + 1):
@@ -218,10 +222,14 @@ def gerar_e_auditar_curriculo(
                     conteudo=corrigido,
                     problemas=[],
                     rodadas=rodada,
+                    problemas_regras=[],
+                    problemas_llm=[],
                 )
             conteudo_atual = corrigido
             problemas_det = det_corrigido
 
+        problemas_det_ult = list(problemas_det)
+        problemas_llm_ult = list(problemas_llm)
         todos_problemas = list(dict.fromkeys([*problemas_det, *problemas_llm]))
         if not todos_problemas and aprovado_llm:
             return ResultadoAuditoria(
@@ -229,6 +237,8 @@ def gerar_e_auditar_curriculo(
                 conteudo=conteudo_atual,
                 problemas=[],
                 rodadas=rodada,
+                problemas_regras=[],
+                problemas_llm=[],
             )
         problemas_pendentes = todos_problemas
 
@@ -238,4 +248,6 @@ def gerar_e_auditar_curriculo(
         conteudo=conteudo_atual,
         problemas=problemas_pendentes,
         rodadas=max_rodadas,
+        problemas_regras=problemas_det_ult,
+        problemas_llm=problemas_llm_ult,
     )

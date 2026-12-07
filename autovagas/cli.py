@@ -11,11 +11,13 @@ import typer
 
 from autovagas.config import carregar_llm_config, carregar_perfil, carregar_regras
 from autovagas.db import RepositorioVagas
+from autovagas.demo import criar_demo
 from autovagas.fontes.gupy import FonteGupy
 from autovagas.hub import gerar_hub, servir_hub
 from autovagas.llm.factory import criar_llm_para_papel
 from autovagas.pipeline import EnviadorManual, rodar_pipeline
 from autovagas.vagas import extrair_vaga_texto
+from autovagas.web import servir_app
 
 app = typer.Typer(
     name="autovagas",
@@ -238,3 +240,33 @@ def hub(
     typer.echo(f"Hub gerado em: {destino}")
     if not no_open:
         webbrowser.open(destino.resolve().as_uri())
+
+
+@app.command("app")
+def iniciar_app(
+    pasta: Path = typer.Option(Path("."), "--pasta", help="Pasta do projeto AutoVagas."),
+    port: int = typer.Option(8765, "--port", help="Porta do servidor local (127.0.0.1)."),
+    no_open: bool = typer.Option(False, "--no-open", help="Não abre o navegador automaticamente."),
+) -> None:
+    """Inicia a interface web local completa do AutoVagas em http://127.0.0.1:<port>."""
+    typer.echo(f"AutoVagas App disponível em http://127.0.0.1:{port}/ (Ctrl+C para encerrar)")
+    servir_app(pasta_base=pasta, port=port, abrir=not no_open)
+
+
+@app.command()
+def demo(
+    pasta: Path = typer.Option(Path("demo"), "--pasta", help="Pasta para criar a demonstração fictícia."),
+    force: bool = typer.Option(False, "--force", help="Sobrescreve dados de demonstração existentes."),
+) -> None:
+    """Cria uma pasta de demonstração com ~25 vagas fictícias e currículos gerados pelo LLM falso."""
+    try:
+        destino, qtd = criar_demo(pasta=pasta, force=force)
+    except FileExistsError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"Demonstração criada em: {destino} ({qtd} vagas fictícias).")
+    typer.echo(f'Para abrir no app: autovagas app --pasta "{destino}"')
+
+
+if __name__ == "__main__":
+    app()

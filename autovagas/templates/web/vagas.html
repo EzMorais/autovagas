@@ -1,0 +1,146 @@
+{% extends "web/base.html" %}
+{% block title %}Vagas – AutoVagas{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Vagas</h1>
+    <p class="sub">{{ vagas|length }} vaga(s) exibida(s) de {{ total_vagas }} no total.</p>
+  </div>
+  <div class="row">
+    <a class="btn" href="/vagas/exportar-csv">Exportar CSV</a>
+    <button class="btn btn-primary" type="button" onclick="document.getElementById('novaVagaBox').classList.toggle('oculto');">+ Adicionar vaga</button>
+  </div>
+</div>
+
+<style>.oculto { display: none; }</style>
+
+<section id="novaVagaBox" class="card {{ '' if abrir_nova else 'oculto' }}" style="margin-bottom: 16px;">
+  <h2>Adicionar vaga a partir do anúncio</h2>
+  <p class="sub" style="margin-bottom: 12px;">Cole a URL e o texto completo do anúncio. O LLM extrator preenche os campos automaticamente.</p>
+  <form method="post" action="/vagas/adicionar" class="form-grid">
+    <div class="field">
+      <label for="url">Link público da vaga</label>
+      <input type="url" id="url" name="url" placeholder="https://portal.exemplo.com/vagas/123">
+    </div>
+    <div class="field">
+      <label for="fonte">Fonte</label>
+      <input type="text" id="fonte" name="fonte" value="manual">
+    </div>
+    <div class="field">
+      <label for="llm_override">Extrator</label>
+      <select id="llm_override" name="llm_override">
+        <option value="">Padrão de llm.yaml (papel extrator)</option>
+        <option value="falso">LLM falso (offline/teste)</option>
+      </select>
+    </div>
+    <div class="field full">
+      <label for="texto">Texto do anúncio *</label>
+      <textarea id="texto" name="texto" required rows="5" placeholder="Cole aqui o título, empresa, cidade, modalidade e descrição da vaga..."></textarea>
+    </div>
+    <div class="field full row">
+      <button class="btn btn-primary" type="submit">Extrair e salvar vaga</button>
+    </div>
+  </form>
+</section>
+
+<section class="card" style="margin-bottom: 16px;">
+  <form method="get" action="/vagas" class="row">
+    <div style="flex: 2; min-width: 210px;">
+      <input type="search" name="q" value="{{ q }}" placeholder="Buscar por empresa, título, cidade ou observação...">
+    </div>
+    <div style="flex: 1; min-width: 150px;">
+      <select name="status">
+        <option value="">Todos os status</option>
+        {% for st in status_opcoes %}
+        <option value="{{ st }}" {{ 'selected' if status_filtro == st else '' }}>{{ st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="flex: 1; min-width: 150px;">
+      <select name="area">
+        <option value="">Todas as áreas</option>
+        {% for ar in areas_opcoes %}
+        <option value="{{ ar }}" {{ 'selected' if area_filtro == ar else '' }}>{{ ar }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="flex: 1; min-width: 150px;">
+      <select name="cidade">
+        <option value="">Todas as cidades</option>
+        {% for cid in cidades_opcoes %}
+        <option value="{{ cid }}" {{ 'selected' if cidade_filtro == cid else '' }}>{{ cid }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button class="btn btn-primary" type="submit">Filtrar</button>
+    <a class="btn" href="/vagas">Limpar</a>
+  </form>
+</section>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Status</th>
+        <th>Empresa / Vaga</th>
+        <th>Local</th>
+        <th>Área</th>
+        <th>Observação</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in vagas %}
+      <tr>
+        <td>#{{ item.vaga.id }}</td>
+        <td>
+          <span class="badge badge-{{ item.vaga.status }}">{{ item.vaga.status }}</span>
+          <div class="help" style="margin-top: 4px;">{{ item.data_fmt }}</div>
+        </td>
+        <td>
+          <strong><a href="/vagas/{{ item.vaga.id }}">{{ item.vaga.titulo }}</a></strong>
+          <div class="help">{{ item.vaga.empresa }} · {{ item.vaga.fonte }}</div>
+          {% if item.link_valido %}
+          <a class="help" href="{{ item.link_valido }}" target="_blank" rel="noopener noreferrer">Abrir link externo</a>
+          {% endif %}
+        </td>
+        <td>
+          {{ item.vaga.cidade or '-' }}
+          {% if item.vaga.modalidade %}
+          <div class="help">{{ item.vaga.modalidade }}</div>
+          {% endif %}
+        </td>
+        <td>{{ item.area or '-' }}</td>
+        <td style="max-width: 260px;">
+          <span class="help">{{ item.vaga.observacao or '-' }}</span>
+        </td>
+        <td>
+          <div class="stack" style="gap: 6px; min-width: 210px;">
+            <form method="post" action="/vagas/{{ item.vaga.id }}/status" class="row" style="gap: 4px;">
+              <select name="status" aria-label="Status da vaga {{ item.vaga.id }}" style="padding: 4px 6px; font-size: 12px; width: auto; flex: 1;">
+                {% for st in status_opcoes %}
+                <option value="{{ st }}" {{ 'selected' if item.vaga.status == st else '' }}>{{ st }}</option>
+                {% endfor %}
+              </select>
+              <input type="text" name="observacao" value="{{ item.vaga.observacao }}" placeholder="Observação" style="padding: 4px 6px; font-size: 12px; flex: 1.2; min-width: 90px;">
+              <button class="btn btn-sm" type="submit">Salvar</button>
+            </form>
+            <div class="row" style="gap: 6px;">
+              <a class="btn btn-sm" href="/vagas/{{ item.vaga.id }}">Detalhes</a>
+              <form method="post" action="/vagas/{{ item.vaga.id }}/excluir" onsubmit="return confirm('Excluir vaga #{{ item.vaga.id }}?');">
+                <button class="btn btn-sm btn-danger" type="submit">Excluir</button>
+              </form>
+            </div>
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="7" style="text-align: center; color: var(--muted); padding: 24px;">Nenhuma vaga encontrada com os filtros atuais.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

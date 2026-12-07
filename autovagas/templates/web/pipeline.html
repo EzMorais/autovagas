@@ -1,0 +1,52 @@
+{% extends "web/base.html" %}
+{% block title %}Pipeline – AutoVagas{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Pipeline de Candidaturas</h1>
+    <p class="sub">Fluxo completo: buscar &rarr; filtrar &rarr; gerar currículo &rarr; auditar em duas camadas.</p>
+  </div>
+  <div class="row">
+    <span class="badge badge-NOVA">{{ vagas_novas }} vaga(s) NOVA na fila</span>
+  </div>
+</div>
+
+<section class="card" style="margin-bottom: 16px;">
+  <h2>Configurar e iniciar execução</h2>
+  <form method="post" action="/pipeline/rodar"
+        hx-post="/pipeline/rodar"
+        hx-target="#pipelineEstado"
+        hx-swap="outerHTML"
+        class="form-grid">
+    <div class="field">
+      <label for="llm_override">Provedor de LLM</label>
+      <select id="llm_override" name="llm_override">
+        <option value="">Usar configuração de llm.yaml</option>
+        <option value="falso">LLM falso (offline/determinístico)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="max_rodadas">Máximo de rodadas de auditoria</label>
+      <input type="number" id="max_rodadas" name="max_rodadas" min="1" max="5" value="2">
+    </div>
+    <div class="field full">
+      <label for="gupy_urls">Portais públicos Gupy (opcional, 1 URL por linha)</label>
+      <textarea id="gupy_urls" name="gupy_urls" rows="2" placeholder="https://empresa.gupy.io"></textarea>
+    </div>
+    <div class="field full row">
+      <label style="display: flex; align-items: center; gap: 8px; color: var(--text);">
+        <input type="checkbox" name="gerar_pdf" value="1" style="width: auto;">
+        Gerar também arquivo PDF via Playwright Chromium (se instalado)
+      </label>
+    </div>
+    <div class="field full row">
+      <button class="btn btn-primary" type="submit">Rodar pipeline</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Log ao vivo e resumo</h2>
+  {% include "web/_pipeline_estado.html" %}
+</section>
+{% endblock %}

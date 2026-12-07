@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+import re
 
 from autovagas.config import Regras
 from autovagas.db import RepositorioVagas
@@ -78,22 +79,33 @@ def filtrar_vaga(
                 f"Vaga publicada há {dias} dias (limite: {regras.max_dias_publicacao} dias).",
             )
 
-    # 6. Área / palavras-chave
-    area_encontrada: str | None = None
-    if regras.areas:
+    # 5.5. Tipos de vaga excluídos
+    if regras.tipos_vaga_excluidos:
         texto_vaga = normalizar_texto(f"{vaga.titulo} {vaga.descricao}")
-        for area, palavras in regras.areas.items():
-            for kw in palavras:
-                kw_norm = normalizar_texto(kw)
-                if kw_norm and kw_norm in texto_vaga:
-                    area_encontrada = area
-                    break
-            if area_encontrada:
-                break
-        if area_encontrada is None:
-            return ResultadoFiltro(
-                False,
-                "Nenhuma palavra-chave das áreas configuradas encontrada no título/descrição.",
-            )
+        for tipo in regras.tipos_vaga_excluidos:
+            tipo_norm = normalizar_texto(tipo)
+            if tipo_norm and re.search(rf"\b{re.escape(tipo_norm)}\b", texto_vaga):
+                return ResultadoFiltro(False, f"Tipo de vaga excluído pela regra: {tipo}.")
+
+    # 6. Área / palavras-chave
+    area_encontrada = identificar_area(vaga, regras)
+    if regras.areas and area_encontrada is None:
+        return ResultadoFiltro(
+            False,
+            "Nenhuma palavra-chave das áreas configuradas encontrada no título/descrição.",
+        )
 
     return ResultadoFiltro(True, "", area_encontrada)
+
+
+def identificar_area(vaga: Vaga, regras: Regras) -> str | None:
+    """Identifica a área da vaga de acordo com as palavras-chave em regras.yaml."""
+    if not regras.areas:
+        return None
+    texto_vaga = normalizar_texto(f"{vaga.titulo} {vaga.descricao}")
+    for area, palavras in regras.areas.items():
+        for kw in palavras:
+            kw_norm = normalizar_texto(kw)
+            if kw_norm and kw_norm in texto_vaga:
+                return area
+    return None

@@ -11,7 +11,8 @@ Pipeline open source para busca, filtragem, geração e auditoria de currículos
 5. **Audita em duas camadas** antes de marcar como `PRONTA`:
    - **Auditoria determinística:** bloqueia frases proibidas, verifica tamanho do resumo e detecta números, siglas, ferramentas ou empresas ausentes do perfil.
    - **Auditoria por LLM:** um segundo modelo/papel compara o texto gerado contra o perfil e solicita até N rodadas de correção (se reprovar, marca `PENDENTE_REVISAO`).
-6. **Gera um Hub de acompanhamento** estático ou em servidor local (`autovagas hub --serve`), com cards clicáveis (`Total`, `Pronta`, `Enviada`, `Entrevista`, `Pendente`, `Recusada`, `Pulada`), busca e modo escuro.
+6. **Interface web local (`autovagas app`) e modo demonstração (`autovagas demo`):** painel com cards clicáveis, gráficos SVG por dia e por área, CRUD de vagas com extração por LLM, pré-visualização e auditoria do currículo, execução ao vivo da pipeline, editores de `perfil.yaml`, `regras.yaml` e `llm.yaml` (com teste de conexão), assistente de primeiro uso e modo claro/escuro responsivo.
+7. **Hub estático opcional (`autovagas hub`):** gera arquivo HTML único (`saida/hub.html`) para visualização offline ou compartilhamento local.
 
 ## Instalação
 
@@ -109,7 +110,42 @@ provedores:
     comando: ["opencode", "run", "-m", "modelo-desejado"]
 ```
 
-## Fluxo de uso
+## Interface web (`autovagas app`) e demonstração (`autovagas demo`)
+
+Para testar imediatamente com dados 100% fictícios (~25 vagas, currículos gerados pelo LLM falso) e abrir a interface web local:
+
+```bash
+autovagas demo --pasta ./demo
+autovagas app --pasta ./demo
+```
+
+Para usar na sua pasta de trabalho atual (se ainda não houver `perfil.yaml`, o assistente de 3 passos será aberto automaticamente):
+
+```bash
+autovagas app
+```
+
+O servidor escuta apenas em `http://127.0.0.1:8765` com verificação de `Origin` nas requisições `POST` e escapamento completo de conteúdo de anúncios. Opções úteis: `--port 8765`, `--no-open` e `--pasta <dir>`.
+
+## Telas
+
+| Painel (modo claro) | Painel (modo escuro) |
+| --- | --- |
+| ![Painel claro](docs/prints/painel-claro.png) | ![Painel escuro](docs/prints/painel-escuro.png) |
+
+| Lista e filtros de vagas | Detalhe da vaga, auditoria e currículo |
+| --- | --- |
+| ![Vagas](docs/prints/vagas.png) | ![Detalhe da vaga](docs/prints/vaga-detalhe.png) |
+
+| Pipeline com log ao vivo | Editor de perfil (`perfil.yaml`) |
+| --- | --- |
+| ![Pipeline](docs/prints/pipeline.png) | ![Perfil](docs/prints/perfil.png) |
+
+| Provedores e papéis de LLM (`llm.yaml`) | Painel responsivo (390 px) |
+| --- | --- |
+| ![LLMs](docs/prints/llms.png) | ![Painel celular](docs/prints/painel-celular.png) |
+
+## Fluxo de uso pela CLI
 
 ```bash
 # 1. Adicionar uma vaga a partir de um arquivo .txt (ou use --llm falso para testar sem API)

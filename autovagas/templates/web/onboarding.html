@@ -1,0 +1,137 @@
+{% extends "web/base.html" %}
+{% block title %}Configuração inicial – AutoVagas{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Bem-vindo ao AutoVagas</h1>
+    <p class="sub">Assistente de primeiro uso: configure seu perfil, regras e LLM em 3 passos.</p>
+  </div>
+</div>
+
+<div class="stepper">
+  <div class="step-pill {{ 'ativo' if passo == 1 else ('feito' if passo > 1 else '') }}">1. Perfil do candidato</div>
+  <div class="step-pill {{ 'ativo' if passo == 2 else ('feito' if passo > 2 else '') }}">2. Regras de vagas</div>
+  <div class="step-pill {{ 'ativo' if passo == 3 else '' }}">3. Provedor de LLM</div>
+</div>
+
+{% if passo == 1 %}
+<section class="card">
+  <h2>Passo 1 de 3 – Dados básicos do perfil</h2>
+  <form method="post" action="/onboarding/passo1" class="form-grid">
+    <div class="field">
+      <label for="nome">Nome completo *</label>
+      <input type="text" id="nome" name="nome" value="{{ dados.nome or '' }}" placeholder="Maria Exemplo" required>
+    </div>
+    <div class="field">
+      <label for="cidade">Cidade/UF *</label>
+      <input type="text" id="cidade" name="cidade" value="{{ dados.cidade or '' }}" placeholder="Cidade Exemplo/UF" required>
+    </div>
+    <div class="field">
+      <label for="email">E-mail</label>
+      <input type="email" id="email" name="email" value="{{ dados.email or '' }}" placeholder="maria@exemplo.com">
+    </div>
+    <div class="field">
+      <label for="telefone">Telefone</label>
+      <input type="text" id="telefone" name="telefone" value="{{ dados.telefone or '' }}" placeholder="(00) 90000-0000">
+    </div>
+    <div class="field full">
+      <label for="objetivo_padrao">Objetivo profissional</label>
+      <input type="text" id="objetivo_padrao" name="objetivo_padrao" value="{{ dados.objetivo_padrao or '' }}" placeholder="Analista de Operações">
+    </div>
+    <div class="field full">
+      <label for="resumo_padrao">Resumo profissional</label>
+      <textarea id="resumo_padrao" name="resumo_padrao" rows="3" placeholder="Descreva sua experiência real de forma objetiva...">{{ dados.resumo_padrao or '' }}</textarea>
+    </div>
+    <div class="field">
+      <label for="exp_cargo">Experiência recente – Cargo</label>
+      <input type="text" id="exp_cargo" name="exp_cargo" placeholder="Assistente de Operações">
+    </div>
+    <div class="field">
+      <label for="exp_empresa">Experiência recente – Empresa</label>
+      <input type="text" id="exp_empresa" name="exp_empresa" placeholder="Empresa Alfa">
+    </div>
+    <div class="field">
+      <label for="exp_periodo">Período</label>
+      <input type="text" id="exp_periodo" name="exp_periodo" placeholder="2022 – Atual">
+    </div>
+    <div class="field">
+      <label for="form_curso">Formação – Curso (opcional)</label>
+      <input type="text" id="form_curso" name="form_curso" placeholder="Gestão Empresarial">
+    </div>
+    <div class="field full row">
+      <button class="btn btn-primary" type="submit">Salvar perfil e continuar</button>
+    </div>
+  </form>
+</section>
+{% elif passo == 2 %}
+<section class="card">
+  <h2>Passo 2 de 3 – Regras de busca e filtro</h2>
+  <form method="post" action="/onboarding/passo2" class="form-grid">
+    <div class="field">
+      <label for="cidades_aceitas">Cidades aceitas (1 por linha)</label>
+      <textarea id="cidades_aceitas" name="cidades_aceitas" rows="3">{{ cidade_sugerida }}</textarea>
+    </div>
+    <div class="field">
+      <label for="areas_texto">Área principal e palavras-chave (ex.: operacoes: operacoes, processos, analista)</label>
+      <textarea id="areas_texto" name="areas_texto" rows="3">operacoes: operacoes, processos, analista, assistente</textarea>
+    </div>
+    <div class="field">
+      <label>Modalidades aceitas</label>
+      <div class="row" style="gap: 12px;">
+        <label style="color: var(--text);"><input type="checkbox" name="modalidades_aceitas" value="presencial" checked style="width: auto;"> presencial</label>
+        <label style="color: var(--text);"><input type="checkbox" name="modalidades_aceitas" value="hibrido" checked style="width: auto;"> hibrido</label>
+        <label style="color: var(--text);"><input type="checkbox" name="modalidades_aceitas" value="remoto" checked style="width: auto;"> remoto</label>
+      </div>
+    </div>
+    <div class="field">
+      <label for="max_dias_publicacao">Dias máximos desde a publicação</label>
+      <input type="number" id="max_dias_publicacao" name="max_dias_publicacao" value="30" min="1">
+    </div>
+    <div class="field">
+      <label for="empresas_bloqueadas">Empresas bloqueadas (1 por linha)</label>
+      <textarea id="empresas_bloqueadas" name="empresas_bloqueadas" rows="2"></textarea>
+    </div>
+    <div class="field">
+      <label for="tipos_vaga_excluidos">Tipos de vaga excluídos (1 por linha)</label>
+      <textarea id="tipos_vaga_excluidos" name="tipos_vaga_excluidos" rows="2" placeholder="estagio&#10;temporario"></textarea>
+    </div>
+    <div class="field full row">
+      <button class="btn btn-primary" type="submit">Salvar regras e continuar</button>
+    </div>
+  </form>
+</section>
+{% else %}
+<section class="card">
+  <h2>Passo 3 de 3 – Configurar LLM inicial</h2>
+  <form method="post" action="/onboarding/passo3" class="form-grid">
+    <div class="field">
+      <label for="tipo">Provedor inicial</label>
+      <select id="tipo" name="tipo">
+        <option value="falso">LLM falso (offline / teste imediato)</option>
+        <option value="openai">OpenAI / compatível</option>
+        <option value="anthropic">Anthropic</option>
+        <option value="gemini">Google Gemini</option>
+        <option value="ollama">Ollama local</option>
+        <option value="cli">Comando CLI</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="modelo">Modelo</label>
+      <input type="text" id="modelo" name="modelo" value="deterministico-local" placeholder="gpt-4o-mini">
+    </div>
+    <div class="field">
+      <label for="base_url">Base URL (opcional)</label>
+      <input type="text" id="base_url" name="base_url" placeholder="https://api.openai.com/v1">
+    </div>
+    <div class="field">
+      <label for="api_key_env">Nome da variável de ambiente da chave</label>
+      <input type="text" id="api_key_env" name="api_key_env" placeholder="OPENAI_API_KEY">
+      <span class="help">Nunca grave a chave real em arquivo.</span>
+    </div>
+    <div class="field full row">
+      <button class="btn btn-primary" type="submit">Concluir configuração</button>
+    </div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}
