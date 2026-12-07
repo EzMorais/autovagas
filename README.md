@@ -76,7 +76,7 @@ provedores:
 provedores:
   claude_auditor:
     tipo: anthropic
-    modelo: claude-3-5-haiku-latest
+    modelo: claude-haiku-5-5
     api_key_env: ANTHROPIC_API_KEY
 ```
 
