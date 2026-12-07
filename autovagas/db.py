@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 
-from autovagas.utils import normalizar_texto
+from autovagas.utils import normalizar_texto, normalizar_url
 from autovagas.vagas import STATUS_VALIDOS, Vaga
 
 COLUNAS_CSV = [
@@ -268,7 +268,7 @@ class RepositorioVagas:
     def existe_duplicata(self, vaga: Vaga) -> bool:
         """Verifica se já existe vaga com mesmo link ou mesma (empresa, título, cidade)."""
         existentes = self.listar()
-        link_novo = vaga.link.strip().rstrip("/").lower()
+        link_novo = normalizar_url(vaga.link)
         chave_nova = (
             normalizar_texto(vaga.empresa),
             normalizar_texto(vaga.titulo),
@@ -277,7 +277,7 @@ class RepositorioVagas:
         for item in existentes:
             if vaga.id is not None and item.id == vaga.id:
                 continue
-            if link_novo and item.link.strip().rstrip("/").lower() == link_novo:
+            if link_novo and normalizar_url(item.link) == link_novo:
                 return True
             chave_item = (
                 normalizar_texto(item.empresa),

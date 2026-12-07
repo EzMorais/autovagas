@@ -24,7 +24,7 @@ Responda SOMENTE com JSON válido no formato:
 
 _NUMEROS_RE = re.compile(r"\b\d+(?:[.,]\d+)?%?\b")
 _SIGLA_RE = re.compile(r"\b[A-ZÁÉÍÓÚ]{2,}[A-Z0-9+.#/-]*\b")
-_TERMO_TEC_RE = re.compile(r"\b(?:[A-Z][a-z]+[A-Z][A-Za-z0-9]*|[A-Za-z]+\.[A-Za-z0-9]+|[A-Za-z]+[+#]{1,2})\b")
+_TERMO_TEC_RE = re.compile(r"\b(?:[A-Z][a-z]+[A-Z][A-Za-z0-9]*\b|[A-Za-z]+\.[A-Za-z0-9]+\b|[A-Za-z]+[+#]{1,2}(?!\w))")
 _INICIO_FRASE_RE = re.compile(r"(?:^|[.!?:]\s+|\n)")
 
 _STOPWORDS_PT = {
@@ -131,7 +131,10 @@ def auditar_deterministico(
             tok_norm = normalizar_texto(tok)
             if tok_norm in _STOPWORDS_PT:
                 continue
-            if tok_norm not in tokens_perfil and re.search(rf"\b{re.escape(tok_norm)}\b", texto_gerado_norm):
+            if tok_norm not in tokens_perfil and re.search(
+                rf"(?<![a-z0-9]){re.escape(tok_norm)}(?![a-z0-9+#])",
+                texto_gerado_norm,
+            ):
                 # Só marca se também parecer nome próprio, sigla ou termo técnico/não-comum
                 if tok[0].isupper() or any(c.isdigit() or c in "+#." for c in tok):
                     suspeitos.add(tok)

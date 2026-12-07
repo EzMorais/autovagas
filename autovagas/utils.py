@@ -6,6 +6,7 @@ import json
 import re
 import unicodedata
 from datetime import date, datetime
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 
 def normalizar_texto(texto: str) -> str:
@@ -22,29 +23,90 @@ def slugificar(texto: str) -> str:
     return slug or "item"
 
 
-def extrair_json(resposta: str) -> dict | list:
-    """Extrai o primeiro objeto ou lista JSON válido de uma resposta de LLM."""
-    texto = resposta.strip()
-    bloco = re.search(r"```(?:json)?\s*([\s\S]*?)```", texto, re.IGNORECASE)
-    if bloco:
-        texto = bloco.group(1).strip()
-
+def _tentar_parsear_json(texto: str) -> dict | list | None:
+    limpo = texto.strip()
+    if not limpo:
+        return None
     try:
-        return json.loads(texto)
+        dados = json.loads(limpo)
+        if isinstance(dados, (dict, list)):
+            return dados
     except json.JSONDecodeError:
         pass
 
-    for abre, fecha in (("{", "}"), ("[", "]")):
-        inicio = texto.find(abre)
-        fim = texto.rfind(fecha)
-        if inicio != -1 and fim > inicio:
-            trecho = texto[inicio : fim + 1]
+    decoder = json.JSONDecoder()
+    for idx, ch in enumerate(limpo):
+        if ch in "{[":
             try:
-                return json.loads(trecho)
+                dados, _ = decoder.raw_decode(limpo, idx)
+                if isinstance(dados, (dict, list)):
+                    return dados
             except json.JSONDecodeError:
                 continue
+    return None
+
+
+def extrair_json(resposta: str) -> dict | list:
+    """Extrai o primeiro objeto ou lista JSON válido de uma resposta de LLM."""
+    texto = (resposta or "").strip()
+
+    # Prioriza blocos ```json ... ``` e depois blocos ``` ... ``` genéricos
+    for padrao in (r"```json\s*([\s\S]*?)```", r"```\w*\s*([\s\S]*?)```"):
+        for match in re.finditer(padrao, texto, re.IGNORECASE):
+            parsed = _tentar_parsear_json(match.group(1))
+            if parsed is not None:
+                return parsed
+
+    # Trata também cerca ```json sem fechamento ou JSON direto com texto em volta
+    sem_cerca = re.sub(r"^```(?:json)?\s*", "", texto, flags=re.IGNORECASE)
+    for candidato in (sem_cerca, texto):
+        parsed = _tentar_parsear_json(candidato)
+        if parsed is not None:
+            return parsed
 
     raise ValueError(f"Não foi possível extrair JSON válido da resposta: {resposta[:200]!r}")
+
+
+_PARAMS_RASTREAMENTO = {
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_term",
+    "utm_content",
+    "utm_id",
+    "fbclid",
+    "gclid",
+    "dclid",
+    "mc_cid",
+    "mc_eid",
+    "ref",
+    "ref_src",
+    "trk",
+    "trkinfo",
+    "source",
+}
+
+
+def normalizar_url(url: str) -> str:
+    """Normaliza URL para detecção de duplicatas (remove www, esquema, fragmento e tracking)."""
+    bruto = (url or "").strip()
+    if not bruto:
+        return ""
+    parsed = urlparse(bruto)
+    if not parsed.netloc:
+        return bruto.rstrip("/").lower()
+    host = parsed.hostname.lower() if parsed.hostname else parsed.netloc.lower()
+    if host.startswith("www."):
+        host = host[4:]
+    porta = f":{parsed.port}" if parsed.port and parsed.port not in (80, 443) else ""
+    caminho = re.sub(r"/+", "/", parsed.path or "").rstrip("/")
+    query_filtrada = sorted(
+        (k, v)
+        for k, v in parse_qsl(parsed.query, keep_blank_values=False)
+        if k.lower() not in _PARAMS_RASTREAMENTO and not k.lower().startswith("utm_")
+    )
+    query_str = urlencode(query_filtrada)
+    return urlunparse(("https", f"{host}{porta}", caminho, "", query_str, "")).lower()
 
 
 def parsear_data(valor: str | date | None) -> date | None:

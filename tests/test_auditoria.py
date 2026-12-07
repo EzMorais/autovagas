@@ -110,3 +110,119 @@ def test_loop_reprova_apos_limite_rodadas() -> None:
     assert res.aprovado is False
     assert res.rodadas == 2
     assert len(res.problemas) >= 2
+
+
+def test_extrair_json_com_blocos_markdown_e_texto_extra() -> None:
+    from autovagas.utils import extrair_json, parsear_data
+
+    # Bloco ```json com texto antes/depois e chaves no texto fora do JSON
+    bruto1 = 'Veja ```text\naviso\n```\nAgora o JSON:\n```json\n{"aprovado": true, "problemas": []}\n```\nNota {fim}'
+    assert extrair_json(bruto1) == {"aprovado": True, "problemas": []}
+
+    # Bloco ```json sem fechamento e com texto posterior contendo '}'
+    bruto2 = '```json\n{"empresa": "Alfa", "titulo": "Analista"}\nObservacao {extra}'
+    assert extrair_json(bruto2) == {"empresa": "Alfa", "titulo": "Analista"}
+
+    assert parsear_data("01/12/2026").isoformat() == "2026-12-01"
+    assert parsear_data("Publicado em 2026-12-02T10:00:00").isoformat() == "2026-12-02"
+    assert parsear_data("") is None
+
+
+def test_extracao_e_auditoria_toleram_json_em_cerca_markdown() -> None:
+    from autovagas.auditoria import auditar_com_llm
+    from autovagas.vagas import extrair_vaga_texto
+
+    class _LLMMarkdown(LLM):
+        def complete(self, system: str, user: str) -> str:
+            if "auditor" in system.lower():
+                return (
+                    "Segue auditoria:\n```json\n"
+                    '{"aprovado": false, "problemas": ["Termo fora do perfil"], "texto_corrigido": null}\n'
+                    "```\nFim."
+                )
+            return (
+                "Resultado:\n```json\n"
+                '{"empresa": "Alfa", "titulo": "Analista", "cidade": "Cidade Exemplo/UF", '
+                '"modalidade": "remoto", "descricao": "Desc", "data_publicacao": "2026-12-01"}\n'
+                "```"
+            )
+
+    llm = _LLMMarkdown()
+    vaga = extrair_vaga_texto("Vaga de Analista na Alfa", llm=llm, url="https://exemplo.com/1")
+    assert vaga.empresa == "Alfa"
+    assert vaga.modalidade == "remoto"
+
+    perfil, regras = _perfil_e_regras()
+    conteudo = CurriculoGerado(
+        objetivo=perfil.objetivo_padrao,
+        resumo=perfil.resumo_padrao,
+        competencias=[["Operações", "Planilhas"]],
+    )
+    aprovado, probs, _ = auditar_com_llm(conteudo, perfil, regras, llm)
+    assert aprovado is False
+    assert probs == ["Termo fora do perfil"]
+
+
+def test_auditoria_detecta_termo_tecnico_c_sharp_e_c_mais_mais() -> None:
+    perfil, regras = _perfil_e_regras()
+    vaga = Vaga(empresa="Empresa Alfa", titulo="Dev", descricao="Uso de C# e C++.")
+    conteudo_ruim = CurriculoGerado(
+        objetivo=perfil.objetivo_padrao,
+        resumo=perfil.resumo_padrao + " Experiência com C# e C++ no dia a dia.",
+        competencias=[["Sistemas", "C#, C++"]],
+    )
+    problemas = auditar_deterministico(conteudo_ruim, perfil, regras, vaga=vaga)
+    texto_prob = "\n".join(problemas)
+    assert "C#" in texto_prob
+    assert "C++" in texto_prob
+
+
+def test_auditoria_resumo_excede_maximo_e_corrigido_pelo_auditor() -> None:
+    from autovagas.auditoria import auditar_com_llm
+
+    perfil, regras = _perfil_e_regras()
+    regras.tamanho_resumo_max = 120
+    conteudo_longo = CurriculoGerado(
+        objetivo=perfil.objetivo_padrao,
+        resumo="A" * 150,
+        competencias=[["Operações", "Planilhas"]],
+    )
+    probs = auditar_deterministico(conteudo_longo, perfil, regras)
+    assert any("excede o limite" in p for p in probs)
+
+    class _AuditorComCorrecao(LLM):
+        def complete(self, system: str, user: str) -> str:
+            return json.dumps(
+                {
+                    "aprovado": False,
+                    "problemas": ["Resumo longo"],
+                    "texto_corrigido": {
+                        "objetivo": perfil.objetivo_padrao,
+                        "resumo": perfil.resumo_padrao,
+                        "competencias": [["Operações", "Padronização de rotinas"]],
+                    },
+                },
+                ensure_ascii=False,
+            )
+
+    regras.tamanho_resumo_max = 900
+    vaga = Vaga(empresa="Empresa Alfa", titulo="Analista de Operações")
+    res = gerar_e_auditar_curriculo(
+        perfil,
+        vaga,
+        regras,
+        _RedatorSempreRuim(),
+        _AuditorComCorrecao(),
+        max_rodadas=1,
+    )
+    assert res.aprovado is True
+    assert res.conteudo.resumo == perfil.resumo_padrao
+
+    class _AuditorNaoDict(LLM):
+        def complete(self, system: str, user: str) -> str:
+            return '["invalido"]'
+
+    ok, probs2, corr = auditar_com_llm(conteudo_longo, perfil, regras, _AuditorNaoDict())
+    assert ok is False
+    assert corr is None
+    assert "JSON" in probs2[0]

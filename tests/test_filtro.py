@@ -113,3 +113,52 @@ def test_rejeita_modalidade_e_idade_e_area_e_duplicata(tmp_path: Path) -> None:
     res_dup = filtrar_vaga(duplicata, regras, repo=repo)
     assert res_dup.aceita is False
     assert "duplicada" in res_dup.motivo.lower()
+
+
+def test_duplicata_por_link_normalizado(tmp_path: Path) -> None:
+    repo = RepositorioVagas(tmp_path / "dup_url.db")
+    repo.adicionar(
+        Vaga(
+            empresa="Empresa Alfa",
+            titulo="Analista de Operações",
+            cidade="Cidade Exemplo/UF",
+            modalidade="hibrido",
+            link="https://www.Portal.Exemplo.com/vagas/123/?utm_source=linkedin&utm_medium=social#topo",
+        )
+    )
+
+    mesma_vaga_url_variante = Vaga(
+        empresa="Empresa Alfa Filial",
+        titulo="Analista de Operações Pleno",
+        cidade="Outra Cidade/UF",
+        modalidade="remoto",
+        link="http://portal.exemplo.com/vagas/123",
+    )
+    assert repo.existe_duplicata(mesma_vaga_url_variante) is True
+    assert filtrar_vaga(mesma_vaga_url_variante, _regras_padrao(), repo=repo).aceita is False
+
+    # Parâmetro funcional diferente (ex.: id da vaga) NÃO deve ser duplicata
+    repo.adicionar(
+        Vaga(
+            empresa="Empresa Beta",
+            titulo="Analista A",
+            cidade="Cidade Exemplo/UF",
+            link="https://portal.exemplo.com/vaga?id=10&utm_campaign=abc",
+        )
+    )
+    vaga_outro_id = Vaga(
+        empresa="Empresa Beta",
+        titulo="Analista B",
+        cidade="Cidade Exemplo/UF",
+        link="https://portal.exemplo.com/vaga?id=20",
+    )
+    assert repo.existe_duplicata(vaga_outro_id) is False
+
+    # Mesmos parâmetros funcionais em ordem diferente são duplicata
+    vaga_mesmo_id_ordem = Vaga(
+        empresa="Empresa Gama",
+        titulo="Outro Título",
+        cidade="Cidade Exemplo/UF",
+        link="https://portal.exemplo.com/vaga?ref=feed&id=10",
+    )
+    assert repo.existe_duplicata(vaga_mesmo_id_ordem) is True
