@@ -3,6 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icon.svg">
   <title>{% block title %}AutoVagas{% endblock %}</title>
   <link rel="stylesheet" href="/static/app.css">
   <script>
@@ -37,6 +42,11 @@
       </nav>
       <div class="topbar-actions">
         <button class="btn btn-sm" id="temaBtn" type="button" title="Alternar tema claro/escuro">Tema</button>
+        {% if modo_rede %}
+        <form method="post" action="/logout" style="margin: 0;">
+          <button class="btn btn-sm" type="submit">Sair</button>
+        </form>
+        {% endif %}
         <button class="btn btn-sm menu-toggle" id="menuBtn" type="button" aria-label="Abrir menu">Menu</button>
       </div>
     </div>

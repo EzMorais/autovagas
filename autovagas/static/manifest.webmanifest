@@ -1,0 +1,19 @@
+{
+  "name": "AutoVagas",
+  "short_name": "AutoVagas",
+  "description": "Painel e controle de candidaturas AutoVagas.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#0f766e",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

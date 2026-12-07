@@ -461,3 +461,77 @@ def test_pipeline_web_e_cli_demo(tmp_path: Path) -> None:
     r_retoma = client.post("/pipeline/agendador/retomar", follow_redirects=True)
     assert r_retoma.status_code == 200
     assert "Agendador retomado." in r_retoma.text
+
+
+def test_modo_rede_exige_token_e_cookie_httponly_e_pwa_manifest(tmp_path: Path, demo_modelo: Path, monkeypatch) -> None:
+    from autovagas.web.auth import (
+        carregar_ou_criar_auth_rede,
+        verificar_token_rede,
+    )
+
+    demo_dir = tmp_path / "demo_rede"
+    shutil.copytree(demo_modelo, demo_dir)
+
+    token_gerado, hash_salvo, criado_agora = carregar_ou_criar_auth_rede(demo_dir)
+    assert criado_agora is True
+    assert token_gerado is not None and len(token_gerado) >= 16
+    assert token_gerado not in hash_salvo
+    assert verificar_token_rede(token_gerado, hash_salvo) is True
+    assert verificar_token_rede("token-errado", hash_salvo) is False
+
+    # Segunda chamada não expõe novamente o token em claro
+    token_2, hash_2, criado_2 = carregar_ou_criar_auth_rede(demo_dir)
+    assert criado_2 is False
+    assert token_2 is None
+    assert hash_2 == hash_salvo
+
+    app = criar_app(AppContext(pasta_base=demo_dir, modo_rede=True, rede_token_hash=hash_salvo))
+    client = TestClient(app)
+
+    # Sem token -> 401
+    assert client.get("/", follow_redirects=False).status_code == 401
+    assert client.get("/vagas", follow_redirects=False).status_code == 401
+    assert client.post("/vagas/1/status", data={"status": "ENVIADA"}).status_code == 401
+
+    # Manifest PWA acessível
+    r_man = client.get("/manifest.webmanifest")
+    assert r_man.status_code == 200
+    assert "AutoVagas" in r_man.text
+
+    # Token errado -> 401
+    r_bad = client.post("/login", data={"token": "errado"}, follow_redirects=False)
+    assert r_bad.status_code == 401
+
+    # Login válido -> 303 + cookie HttpOnly + SameSite
+    r_ok = client.post("/login", data={"token": token_gerado}, follow_redirects=False)
+    assert r_ok.status_code == 303
+    set_cookie = r_ok.headers.get("set-cookie", "").lower()
+    assert "httponly" in set_cookie
+    assert "samesite=lax" in set_cookie
+
+    # Agora autenticado -> 200 e HTML contém link do manifest PWA
+    r_painel = client.get("/")
+    assert r_painel.status_code == 200
+    assert 'rel="manifest"' in r_painel.text
+
+    # POST em modo rede com Origin correspondente ao Host funciona
+    r_post_ok = client.post(
+        "/vagas/1/status",
+        data={"status": "ENVIADA", "observacao": "via celular"},
+        headers={"Host": "192.168.1.50:8765", "Origin": "http://192.168.1.50:8765"},
+        follow_redirects=False,
+    )
+    assert r_post_ok.status_code == 303
+
+    # Logout invalida sessão
+    client.post("/logout")
+    assert client.get("/").status_code == 401
+
+    # CLI `autovagas app --rede` usa host 0.0.0.0; sem `--rede` usa 127.0.0.1
+    chamadas_srv: list[dict] = []
+    monkeypatch.setattr("autovagas.cli.servir_app", lambda **kw: chamadas_srv.append(kw))
+    runner = CliRunner()
+    assert runner.invoke(cli_app, ["app", "--pasta", str(demo_dir), "--no-open"]).exit_code == 0
+    assert runner.invoke(cli_app, ["app", "--pasta", str(demo_dir), "--rede", "--no-open"]).exit_code == 0
+    assert chamadas_srv[0]["rede"] is False
+    assert chamadas_srv[1]["rede"] is True

@@ -1,0 +1,19 @@
+{% extends "web/base.html" %}
+{% block title %}Acesso protegido – AutoVagas{% endblock %}
+{% block content %}
+<section class="card" style="max-width: 440px; margin: 36px auto;">
+  <h1 style="margin: 0 0 6px; font-size: 20px;">Acesso em rede</h1>
+  <p class="sub" style="margin-bottom: 14px;">Informe o token exibido no terminal ao iniciar <code>autovagas app --rede</code>.</p>
+  {% if erro %}
+  <div class="alert alert-err">{{ erro }}</div>
+  {% endif %}
+  <form method="post" action="/login" class="stack">
+    <div class="field">
+      <label for="token">Token de acesso *</label>
+      <input type="password" id="token" name="token" required autocomplete="current-password" placeholder="Cole o token de acesso">
+    </div>
+    <button class="btn btn-primary" type="submit">Entrar</button>
+  </form>
+  <p class="help" style="margin-top: 12px;">Use este modo apenas em rede confiável ou túnel criptografado (Tailscale / Cloudflare Tunnel).</p>
+</section>
+{% endblock %}
