@@ -38,3 +38,6 @@ autovagas = ["templates/*.html", "templates/**/*.html", "static/*", "data/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+  "slow: testes lentos opcionais com Playwright em viewport real"
+]
