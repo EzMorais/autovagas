@@ -6,7 +6,7 @@ import os
 
 import httpx
 
-from autovagas.llm.base import LLM, LLMError, LLMRateLimitError
+from autovagas.llm.base import LLM, LLMError, validar_resposta_http
 
 
 class AnthropicLLM(LLM):
@@ -35,7 +35,10 @@ class AnthropicLLM(LLM):
     def complete(self, system: str, user: str) -> str:
         chave = os.environ.get(self.api_key_env or "", "").strip() if self.api_key_env else ""
         if not chave:
-            raise LLMError(f"Variável de ambiente '{self.api_key_env}' não definida para {self.nome}.")
+            raise LLMError(
+                f"Variável de ambiente '{self.api_key_env}' não definida para {self.nome}.",
+                retryable=False,
+            )
 
         headers = {
             "x-api-key": chave,
@@ -61,10 +64,7 @@ class AnthropicLLM(LLM):
             if close_client:
                 client.close()
 
-        if resp.status_code == 429:
-            raise LLMRateLimitError(f"Limite atingido (429) em {self.nome}: {resp.text[:200]}")
-        if resp.status_code >= 400:
-            raise LLMError(f"HTTP {resp.status_code} em {self.nome}: {resp.text[:300]}")
+        validar_resposta_http(resp, self.nome)
 
         dados = resp.json()
         try:

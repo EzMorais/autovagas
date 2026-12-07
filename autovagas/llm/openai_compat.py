@@ -9,7 +9,7 @@ import os
 
 import httpx
 
-from autovagas.llm.base import LLM, LLMError, LLMRateLimitError
+from autovagas.llm.base import LLM, LLMError, validar_resposta_http
 
 
 class OpenAILLM(LLM):
@@ -62,10 +62,7 @@ class OpenAILLM(LLM):
             if close_client:
                 client.close()
 
-        if resp.status_code == 429:
-            raise LLMRateLimitError(f"Limite atingido (429) em {self.nome}: {resp.text[:200]}")
-        if resp.status_code >= 400:
-            raise LLMError(f"HTTP {resp.status_code} em {self.nome}: {resp.text[:300]}")
+        validar_resposta_http(resp, self.nome)
 
         dados = resp.json()
         try:

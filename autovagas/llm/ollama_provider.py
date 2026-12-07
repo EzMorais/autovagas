@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import httpx
 
-from autovagas.llm.base import LLM, LLMError
+from autovagas.llm.base import LLM, LLMError, validar_resposta_http
 
 
 class OllamaLLM(LLM):
@@ -48,8 +48,7 @@ class OllamaLLM(LLM):
             if close_client:
                 client.close()
 
-        if resp.status_code >= 400:
-            raise LLMError(f"HTTP {resp.status_code} em {self.nome}: {resp.text[:300]}")
+        validar_resposta_http(resp, self.nome)
 
         dados = resp.json()
         try:

@@ -38,7 +38,10 @@ class CLILLM(LLM):
                 encoding="utf-8",
             )
         except FileNotFoundError as exc:
-            raise LLMError(f"Comando CLI não encontrado ({self.comando[0]}): {exc}") from exc
+            raise LLMError(
+                f"Comando CLI não encontrado ({self.comando[0]}): {exc}",
+                retryable=False,
+            ) from exc
         except subprocess.TimeoutExpired as exc:
             raise LLMError(f"Timeout no provedor CLI {self.nome} após {self.timeout}s") from exc
 

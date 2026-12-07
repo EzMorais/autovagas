@@ -12,9 +12,29 @@ from collections.abc import Callable, Sequence
 class LLMError(RuntimeError):
     """Erro genérico na chamada de um provedor de LLM."""
 
+    def __init__(self, mensagem: str, *, retryable: bool = True) -> None:
+        super().__init__(mensagem)
+        self.retryable = retryable
+
 
 class LLMRateLimitError(LLMError):
     """Erro específico de limite de requisições ou cota (HTTP 429)."""
+
+
+def validar_resposta_http(resp, nome: str) -> None:
+    """Lança LLMRateLimitError (429), LLMError não-repetível (4xx!=429) ou repetível (5xx)."""
+    if resp.status_code == 429:
+        raise LLMRateLimitError(f"Limite atingido (429) em {nome}: {resp.text[:200]}")
+    if 400 <= resp.status_code < 500:
+        raise LLMError(
+            f"HTTP {resp.status_code} em {nome}: {resp.text[:300]}",
+            retryable=False,
+        )
+    if resp.status_code >= 500:
+        raise LLMError(
+            f"HTTP {resp.status_code} em {nome}: {resp.text[:300]}",
+            retryable=True,
+        )
 
 
 class LLM(ABC):
@@ -57,6 +77,8 @@ class RetryFallbackLLM(LLM):
                     return resposta
                 except Exception as exc:  # noqa: BLE001
                     erros.append(f"{nome_prov} (tentativa {tentativa}): {exc}")
+                    if not getattr(exc, "retryable", True):
+                        break
                     if tentativa < self.max_tentativas and self.backoff_inicial > 0:
                         atraso = self.backoff_inicial * (2 ** (tentativa - 1))
                         self.sleep_fn(atraso)
