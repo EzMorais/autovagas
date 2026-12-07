@@ -7,7 +7,7 @@ llm.yaml
 # Dados e saídas geradas
 dados/
 saida/
-demo/
+/demo/
 *.db
 *.sqlite
 *.sqlite3

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoVagas Bot – Simulação Ilustrativa (Telegram)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #0e1621;
+    color: #f5f5f5;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 13.5px;
+    line-height: 1.4;
+    display: flex;
+    justify-content: center;
+  }
+  .phone {
+    width: 100%;
+    max-width: 390px;
+    min-height: 100vh;
+    background: #0e1621;
+    display: flex;
+    flex-direction: column;
+  }
+  .tg-header {
+    background: #17212b;
+    padding: 10px 14px;
+    border-bottom: 1px solid #0a1017;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #0f766e;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .tg-title { font-weight: 700; font-size: 15px; }
+  .tg-sub { font-size: 11.5px; color: #7f91a4; }
+  .banner-sim {
+    background: #1d2a38;
+    color: #93c5fd;
+    text-align: center;
+    font-size: 11px;
+    padding: 4px 8px;
+    border-bottom: 1px solid #253344;
+  }
+  .chat {
+    padding: 10px 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex: 1;
+  }
+  .msg {
+    max-width: 88%;
+    padding: 8px 10px;
+    border-radius: 12px;
+    white-space: pre-line;
+    position: relative;
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: #2b5278;
+    border-bottom-right-radius: 4px;
+  }
+  .msg.bot {
+    align-self: flex-start;
+    background: #182533;
+    border-bottom-left-radius: 4px;
+  }
+  .time {
+    display: block;
+    text-align: right;
+    font-size: 10.5px;
+    color: #7f91a4;
+    margin-top: 3px;
+  }
+  .inline-kb {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin-top: 4px;
+    max-width: 88%;
+  }
+  .inline-btn {
+    background: #213040;
+    color: #e2e8f0;
+    border: 1px solid #2c3e52;
+    border-radius: 8px;
+    padding: 6px 8px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .doc-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #1f2e3d;
+    border-radius: 8px;
+    padding: 7px 9px;
+    margin-top: 6px;
+  }
+  .doc-ico {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background: #0f766e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+  .tg-input {
+    background: #17212b;
+    padding: 9px 12px;
+    border-top: 1px solid #0a1017;
+    color: #7f91a4;
+    font-size: 13px;
+    display: flex;
+    justify-content: space-between;
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="tg-header">
+    <div class="avatar">AV</div>
+    <div>
+      <div class="tg-title">AutoVagas Bot</div>
+      <div class="tg-sub">bot · dados fictícios (autovagas demo)</div>
+    </div>
+  </div>
+  <div class="banner-sim">Simulação ilustrativa dos comandos reais de autovagas telegram</div>
+
+  <div class="chat">
+    <div class="msg user">/status<span class="time">09:12</span></div>
+    <div class="msg bot">Resumo (25 vagas):
+- NOVA: 2
+- PRONTA: 5
+- ENVIADA: 6
+- ENTREVISTA: 3
+- PENDENTE: 3
+- PENDENTE_REVISAO: 2
+- RECUSADA: 2
+- PULADA: 2<span class="time">09:12</span></div>
+
+    <div class="msg user">/pendencias<span class="time">09:13</span></div>
+    <div class="msg bot">#15 [PENDENTE] Kapa Consultoria – Analista de Processos
+Cidade Exemplo/UF (hibrido)
+Exige resolução manual de CAPTCHA.<span class="time">09:13</span></div>
+    <div class="inline-kb">
+      <div class="inline-btn">Ver/Currículo</div>
+      <div class="inline-btn">Aprovar</div>
+      <div class="inline-btn">Enviada</div>
+      <div class="inline-btn">Pular</div>
+    </div>
+
+    <div class="msg user">/vaga 1<span class="time">09:14</span></div>
+    <div class="msg bot">Vaga #1 [PRONTA]
+Empresa: Empresa Alfa
+Título: Analista de Operações Júnior
+Local: Cidade Exemplo/UF (hibrido)
+Obs: Aprovado na auditoria em 1 rodada(s).
+      <div class="doc-card">
+        <div class="doc-ico">PDF</div>
+        <div>
+          <div style="font-weight:600;font-size:12.5px;">curriculo-1-empresa-alfa.pdf</div>
+          <div style="font-size:11px;color:#7f91a4;">Currículo vaga #1 · Maria Exemplo</div>
+        </div>
+      </div>
+      <span class="time">09:14</span>
+    </div>
+
+    <div class="msg user">/rodar<span class="time">09:15</span></div>
+    <div class="msg bot">[PRONTA] Vaga #24 pronta: Horizonte Azul Ltda
+Analista de Operações e Atendimento (Cidade Exemplo/UF) – Aprovado na auditoria em 1 rodada(s).<span class="time">09:15</span></div>
+    <div class="msg bot">Pipeline concluída: buscadas=0, novas=0, prontas=2, puladas=0, pendentes=0, revisao=0.<span class="time">09:15</span></div>
+  </div>
+
+  <div class="tg-input">
+    <span>Mensagem...</span>
+    <span>/</span>
+  </div>
+</div>
+</body>
+</html>
