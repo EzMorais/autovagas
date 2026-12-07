@@ -18,7 +18,8 @@ from autovagas.curriculo import exportar_curriculo
 from autovagas.db import RepositorioVagas
 from autovagas.filtro import filtrar_vaga
 from autovagas.fontes.base import Fonte
-from autovagas.llm.base import LLM
+from autovagas.llm.base import LLM, LLMError
+from autovagas.notificacoes import EventoNotificacao, Notificador
 from autovagas.utils import normalizar_texto
 from autovagas.vagas import Vaga
 
@@ -148,6 +149,7 @@ def rodar_pipeline(
     max_rodadas: int = 2,
     gerar_pdf: bool = True,
     log_fn: Callable[[str], None] | None = None,
+    notificador: Notificador | None = None,
 ) -> ResumoPipeline:
     """Executa buscar -> filtrar -> gerar -> auditar -> marcar PRONTA/PENDENTE_REVISAO/PULADA."""
     resumo = ResumoPipeline()
@@ -155,6 +157,27 @@ def rodar_pipeline(
     def _log(msg: str) -> None:
         if log_fn is not None:
             log_fn(msg)
+
+    def _notificar(tipo: str, titulo: str, mensagem: str, vaga_id: int | None = None) -> None:
+        if notificador is None:
+            return
+        if tipo == "vaga_pronta" and not regras.notificacoes.notificar_vaga_pronta:
+            return
+        if tipo == "pendencia" and not regras.notificacoes.notificar_pendencia:
+            return
+        if tipo == "erro_llm" and not regras.notificacoes.notificar_erro_llm:
+            return
+        try:
+            notificador.notificar(
+                EventoNotificacao(
+                    tipo=tipo,  # type: ignore[arg-type]
+                    titulo=titulo,
+                    mensagem=mensagem,
+                    vaga_id=vaga_id,
+                )
+            )
+        except Exception as exc:  # noqa: BLE001
+            _log(f"  Aviso notificação: {exc}")
 
     # 1. Buscar vagas em fontes configuradas
     for fonte in fontes or []:
@@ -200,18 +223,36 @@ def rodar_pipeline(
             repo.atualizar_status(vaga.id, "PENDENTE", observacao=bloqueio)
             resumo.pendentes += 1
             _log(f"  -> PENDENTE: {bloqueio}")
+            _notificar(
+                "pendencia",
+                f"Pendência na vaga #{vaga.id}: {vaga.empresa}",
+                f"{vaga.titulo} – {bloqueio}",
+                vaga_id=vaga.id,
+            )
             continue
 
         # Geração + Auditoria
         _log(f"  Gerando e auditando currículo para vaga #{vaga.id}...")
-        aud = gerar_e_auditar_curriculo(
-            perfil=perfil,
-            vaga=vaga,
-            regras=regras,
-            redator=redator,
-            auditor=auditor,
-            max_rodadas=max_rodadas,
-        )
+        try:
+            aud = gerar_e_auditar_curriculo(
+                perfil=perfil,
+                vaga=vaga,
+                regras=regras,
+                redator=redator,
+                auditor=auditor,
+                max_rodadas=max_rodadas,
+            )
+        except LLMError as exc:
+            msg_erro = f"Erro de LLM na vaga #{vaga.id} ({vaga.empresa}): {exc}"
+            resumo.avisos.append(msg_erro)
+            _log(f"  -> ERRO LLM: {exc}")
+            _notificar(
+                "erro_llm",
+                f"Erro de LLM na vaga #{vaga.id}",
+                msg_erro,
+                vaga_id=vaga.id,
+            )
+            continue
 
         html_path, pdf_path, aviso_pdf = exportar_curriculo(
             perfil=perfil,
@@ -250,6 +291,12 @@ def rodar_pipeline(
             resumo.prontas += 1
             envios_hoje += 1
             _log(f"  -> PRONTA: {obs}")
+            _notificar(
+                "vaga_pronta",
+                f"Vaga #{vaga.id} pronta: {vaga.empresa}",
+                f"{vaga.titulo} ({vaga.cidade}) – {obs}",
+                vaga_id=vaga.id,
+            )
         else:
             obs = "Revisão necessária: " + "; ".join(aud.problemas)
             repo.atualizar_status(
@@ -263,6 +310,12 @@ def rodar_pipeline(
             )
             resumo.pendentes_revisao += 1
             _log(f"  -> PENDENTE_REVISAO: {obs}")
+            _notificar(
+                "pendencia",
+                f"Revisão necessária na vaga #{vaga.id}: {vaga.empresa}",
+                f"{vaga.titulo} – {obs}",
+                vaga_id=vaga.id,
+            )
 
     _log(
         f"Concluído: prontas={resumo.prontas}, puladas={resumo.puladas}, "

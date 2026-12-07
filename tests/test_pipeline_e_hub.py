@@ -211,3 +211,78 @@ def test_pipeline_com_fonte_limite_diario_reprovacao_e_pdf_mock(tmp_path: Path, 
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: subprocess.CompletedProcess(a[0], 0))
     assert copiar_para_clipboard("abc") is True
     assert copiar_para_clipboard("") is False
+
+
+def test_pipeline_emite_notificacoes_de_eventos(tmp_path: Path) -> None:
+    from autovagas.llm.base import LLM, LLMError
+    from autovagas.notificacoes import EventoNotificacao, Notificador
+
+    perfil = carregar_perfil(EXEMPLOS / "perfil.example.yaml")
+    regras = carregar_regras(EXEMPLOS / "regras.example.yaml")
+    repo = RepositorioVagas(tmp_path / "dados" / "notif.db")
+
+    repo.adicionar(
+        Vaga(
+            empresa="Empresa Alfa",
+            titulo="Analista de Operações",
+            cidade="Cidade Exemplo/UF",
+            modalidade="hibrido",
+            descricao="Processos e indicadores.",
+        )
+    )
+    repo.adicionar(
+        Vaga(
+            empresa="Empresa Beta",
+            titulo="Analista de Processos",
+            cidade="Cidade Exemplo/UF",
+            modalidade="remoto",
+            descricao="Exige resolver captcha e criar senha no portal.",
+        )
+    )
+    repo.adicionar(
+        Vaga(
+            empresa="Empresa Gama",
+            titulo="Analista de Suporte",
+            cidade="Cidade Exemplo/UF",
+            modalidade="remoto",
+            descricao="Atendimento e suporte a clientes.",
+        )
+    )
+
+    class _Coletor(Notificador):
+        def __init__(self) -> None:
+            self.eventos: list[EventoNotificacao] = []
+
+        def notificar(self, evento: EventoNotificacao) -> None:
+            self.eventos.append(evento)
+
+    class _LLMFalhaNaSegunda(LLM):
+        def __init__(self) -> None:
+            self.chamadas = 0
+
+        def complete(self, system: str, user: str) -> str:
+            if "auditor" in system.lower():
+                return '{"aprovado": true, "problemas": [], "texto_corrigido": null}'
+            self.chamadas += 1
+            if self.chamadas >= 2:
+                raise LLMError("Falha simulada de LLM", retryable=False)
+            return FakeLLM().complete(system, user)
+
+    coletor = _Coletor()
+    resumo = rodar_pipeline(
+        perfil=perfil,
+        regras=regras,
+        repo=repo,
+        redator=_LLMFalhaNaSegunda(),
+        auditor=FakeLLM(),
+        pasta_saida=tmp_path / "saida",
+        gerar_pdf=False,
+        notificador=coletor,
+    )
+    tipos = [e.tipo for e in coletor.eventos]
+    assert "vaga_pronta" in tipos
+    assert "pendencia" in tipos
+    assert "erro_llm" in tipos
+    assert resumo.prontas == 1
+    assert resumo.pendentes == 1
+    assert any("Falha simulada de LLM" in a for a in resumo.avisos)
