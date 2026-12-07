@@ -10,6 +10,7 @@ import httpx
 
 from autovagas.config import Regras
 from autovagas.fontes.base import Fonte
+from autovagas.fontes.http_utils import ClienteHttpPolido, cidade_aceita_fonte
 from autovagas.utils import normalizar_texto
 from autovagas.vagas import Vaga
 
@@ -87,25 +88,30 @@ class FonteGupy(Fonte):
         cidades_norm = [normalizar_texto(c.split("/")[0]) for c in regras.cidades_aceitas if c.strip()]
         vagas: list[Vaga] = []
 
-        close_client = self._client is None
-        client = self._client or httpx.Client(timeout=self.timeout, follow_redirects=True)
-        try:
+        with ClienteHttpPolido(
+            client=self._client,
+            timeout=self.timeout,
+            intervalo_s=regras.fontes.intervalo_requisicoes_s,
+            respeitar_robots=regras.fontes.respeitar_robots,
+        ) as http:
             for url in self.urls_portais:
-                resp = client.get(url)
-                resp.raise_for_status()
-                next_data = extrair_next_data(resp.text)
+                html = http.get_text(url)
+                if not html:
+                    continue
+                next_data = extrair_next_data(html)
                 brutos: list[dict[str, Any]] = []
                 _coletar_vagas_recursivo(next_data, brutos)
 
                 for item in brutos:
+                    titulo = str(item.get("name") or "").strip()
+                    if not titulo:
+                        continue
                     modalidade = _mapear_modalidade(item)
                     cidade_fmt = _formatar_cidade(item)
-                    cidade_norm = normalizar_texto(cidade_fmt)
 
                     # Filtro de cidade na fonte (vagas remotas passam mesmo sem cidade local)
-                    if cidades_norm and modalidade != "remoto":
-                        if not any(c in cidade_norm for c in cidades_norm):
-                            continue
+                    if not cidade_aceita_fonte(cidade_fmt, modalidade, cidades_norm):
+                        continue
 
                     link = str(item.get("jobUrl") or "").strip()
                     if not link and item.get("id"):
@@ -114,18 +120,15 @@ class FonteGupy(Fonte):
                     vagas.append(
                         Vaga(
                             empresa=str(item.get("careerPageName") or item.get("companyName") or "Empresa").strip(),
-                            titulo=str(item.get("name") or "").strip(),
+                            titulo=titulo,
                             cidade=cidade_fmt or ("Remoto" if modalidade == "remoto" else ""),
                             modalidade=modalidade,
                             link=link,
                             fonte=self.nome,
-                            descricao=str(item.get("description") or item.get("name") or "").strip(),
+                            descricao=str(item.get("description") or titulo).strip(),
                             data_publicacao=item.get("publishedDate") or None,
                             status="NOVA",
                         )
                     )
-        finally:
-            if close_client:
-                client.close()
 
         return vagas
