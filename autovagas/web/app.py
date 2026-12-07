@@ -21,6 +21,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from autovagas.agendador import AgendadorPipeline
 from autovagas.auditoria import (
     auditar_com_llm,
     auditar_deterministico,
@@ -47,9 +48,10 @@ from autovagas.config import (
 from autovagas.curriculo import CurriculoGerado, exportar_curriculo, gerar_pdf_playwright
 from autovagas.db import RepositorioVagas
 from autovagas.filtro import identificar_area
-from autovagas.fontes.gupy import FonteGupy
+from autovagas.fontes import construir_fontes
 from autovagas.llm.base import FakeLLM
 from autovagas.llm.factory import criar_llm_para_papel, criar_provedor
+from autovagas.notificacoes import Notificador
 from autovagas.pipeline import ResumoPipeline, rodar_pipeline
 from autovagas.utils import normalizar_texto
 from autovagas.vagas import STATUS_VALIDOS, Vaga, extrair_vaga_texto
@@ -93,6 +95,7 @@ class AppContext:
     db_path: Path | None = None
     saida_path: Path | None = None
     pipeline_state: PipelineState = field(default_factory=PipelineState)
+    notificador: Notificador | None = None
 
     def __post_init__(self) -> None:
         self.pasta_base = self.pasta_base.resolve()
@@ -823,14 +826,31 @@ def criar_app(ctx: AppContext | None = None) -> FastAPI:
     # ---------- Pipeline ----------
     @app.get("/pipeline", response_class=HTMLResponse)
     def pipeline_pagina(request: Request):
-        vagas_novas = len(contexto.repo().listar(status="NOVA"))
+        _, regras, _ = _carregar_estado_configs(contexto)
+        repo = contexto.repo()
+        vagas_novas = len(repo.listar(status="NOVA"))
+        ag_estado = repo.obter_estado_agendador()
+        execucoes = repo.listar_execucoes(limite=15)
         return render(
             request,
             "web/pipeline.html",
             pagina="pipeline",
             vagas_novas=vagas_novas,
             estado=contexto.pipeline_state,
+            agendador_cfg=regras.agendador,
+            agendador_estado=ag_estado,
+            execucoes=execucoes,
         )
+
+    @app.post("/pipeline/agendador/pausar")
+    def pipeline_agendador_pausar():
+        contexto.repo().atualizar_estado_agendador(pausado=True, ultimo_status="PAUSADO")
+        return _redirect("/pipeline", msg="Agendador pausado.", msg_tipo="warn")
+
+    @app.post("/pipeline/agendador/retomar")
+    def pipeline_agendador_retomar():
+        contexto.repo().atualizar_estado_agendador(pausado=False, ultimo_status="ATIVO")
+        return _redirect("/pipeline", msg="Agendador retomado.", msg_tipo="ok")
 
     @app.get("/pipeline/estado", response_class=HTMLResponse)
     def pipeline_estado(request: Request):
@@ -870,7 +890,7 @@ def criar_app(ctx: AppContext | None = None) -> FastAPI:
             st.logs = [f"[{datetime.now().strftime('%H:%M:%S')}] Iniciando pipeline..."]
 
         urls = _linhas_limpas(gupy_urls)
-        fontes = [FonteGupy(urls_portais=urls)] if urls else []
+        fontes = construir_fontes(regras, gupy_extras=urls)
         usar_pdf = bool(gerar_pdf)
 
         def _append_log(msg: str) -> None:
@@ -879,13 +899,15 @@ def criar_app(ctx: AppContext | None = None) -> FastAPI:
 
         def _executar() -> None:
             assert contexto.saida_path is not None
+            repo = contexto.repo()
+            exec_id = repo.registrar_execucao_inicio(origem="web")
             try:
                 redator = _resolver_llm(llm_cfg, "redator", override=llm_override or None)
                 auditor = _resolver_llm(llm_cfg, "auditor", override=llm_override or None)
                 resumo = rodar_pipeline(
                     perfil=perfil,
                     regras=regras,
-                    repo=contexto.repo(),
+                    repo=repo,
                     redator=redator,
                     auditor=auditor,
                     fontes=fontes,
@@ -893,12 +915,15 @@ def criar_app(ctx: AppContext | None = None) -> FastAPI:
                     max_rodadas=max(1, max_rodadas),
                     gerar_pdf=usar_pdf,
                     log_fn=_append_log,
+                    notificador=contexto.notificador,
                 )
+                repo.registrar_execucao_fim(exec_id, resumo=resumo)
                 with st.lock:
                     st.resumo = resumo
                     st.concluida = True
                     st.ultima_execucao = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             except Exception as exc:  # noqa: BLE001
+                repo.registrar_execucao_fim(exec_id, erro=str(exc))
                 with st.lock:
                     st.erro = str(exc)
                     st.logs.append(f"[{datetime.now().strftime('%H:%M:%S')}] ERRO: {exc}")
@@ -1050,6 +1075,7 @@ def criar_app(ctx: AppContext | None = None) -> FastAPI:
         tamanho_resumo_max: int = Form(900),
     ):
         assert contexto.regras_path is not None
+        _, regras_atuais, _ = _carregar_estado_configs(contexto)
         areas: dict[str, list[str]] = {}
         for idx, nome in enumerate(area_nome):
             bruto = area_palavras[idx] if idx < len(area_palavras) else ""
@@ -1070,6 +1096,9 @@ def criar_app(ctx: AppContext | None = None) -> FastAPI:
             limite_envios_dia=int(limite_envios_dia) if limite_envios_dia.strip() else None,
             tamanho_resumo_min=tamanho_resumo_min,
             tamanho_resumo_max=tamanho_resumo_max,
+            agendador=regras_atuais.agendador,
+            fontes=regras_atuais.fontes,
+            notificacoes=regras_atuais.notificacoes,
         )
         salvar_regras(regras, contexto.regras_path)
         return _redirect("/regras", msg="Regras salvas em regras.yaml.", msg_tipo="ok")
@@ -1206,8 +1235,15 @@ def servir_app(
     """Sobe o servidor web local em 127.0.0.1 e opcionalmente abre o navegador."""
     host = "127.0.0.1"
     ctx = AppContext(pasta_base=pasta_base)
+    _, regras, _ = _carregar_estado_configs(ctx)
+    agendador = AgendadorPipeline(pasta_base=ctx.pasta_base, notificador=ctx.notificador)
+    if regras.agendador.ativo:
+        agendador.iniciar_em_background()
     fastapi_app = criar_app(ctx)
     url = f"http://{host}:{port}/"
     if abrir:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
-    uvicorn.run(fastapi_app, host=host, port=port, log_level="warning")
+    try:
+        uvicorn.run(fastapi_app, host=host, port=port, log_level="warning")
+    finally:
+        agendador.parar()

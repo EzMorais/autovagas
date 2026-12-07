@@ -94,6 +94,36 @@ class Perfil(BaseModel):
         return "\n".join(p for p in partes if p)
 
 
+class AgendadorConfig(BaseModel):
+    """Configuração do agendador automático da pipeline."""
+
+    ativo: bool = False
+    intervalo_horas: float = 6.0
+    janela_inicio: str = "08:00"
+    janela_fim: str = "22:00"
+    max_execucoes_dia: int = 4
+
+
+class FontesConfig(BaseModel):
+    """Configuração das fontes públicas de busca de vagas."""
+
+    gupy: list[str] = Field(default_factory=list)
+    greenhouse: list[str] = Field(default_factory=list)
+    lever: list[str] = Field(default_factory=list)
+    intervalo_requisicoes_s: float = 1.5
+    respeitar_robots: bool = True
+
+
+class NotificacoesConfig(BaseModel):
+    """Configuração de notificações e bot do Telegram."""
+
+    telegram_chat_ids: list[int] = Field(default_factory=list)
+    telegram_env: str = "AUTOVAGAS_TELEGRAM_TOKEN"
+    notificar_vaga_pronta: bool = True
+    notificar_pendencia: bool = True
+    notificar_erro_llm: bool = True
+
+
 class Regras(BaseModel):
     """Regras de filtragem de vagas e estilo textual."""
 
@@ -109,6 +139,9 @@ class Regras(BaseModel):
     tamanho_resumo_min: int = 80
     tamanho_resumo_max: int = 900
     tipos_vaga_excluidos: list[str] = Field(default_factory=list)
+    agendador: AgendadorConfig = Field(default_factory=AgendadorConfig)
+    fontes: FontesConfig = Field(default_factory=FontesConfig)
+    notificacoes: NotificacoesConfig = Field(default_factory=NotificacoesConfig)
 
     @field_validator("modalidades_aceitas", mode="before")
     @classmethod

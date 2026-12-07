@@ -394,6 +394,8 @@ def test_checagem_origin_em_todos_os_posts_e_hub_xss(tmp_path: Path, demo_modelo
         ("/vagas/1/auditar", {}),
         ("/vagas/1/excluir", {}),
         ("/pipeline/rodar", {"llm_override": "falso"}),
+        ("/pipeline/agendador/pausar", {}),
+        ("/pipeline/agendador/retomar", {}),
         ("/perfil", {"nome": "A", "cidade": "B"}),
         ("/regras", {}),
         ("/llms/provedor", {"nome": "p", "tipo": "falso"}),
@@ -439,9 +441,23 @@ def test_pipeline_web_e_cli_demo(tmp_path: Path) -> None:
     )
     assert r_run.status_code == 200
 
-    for _ in range(30):
+    for _ in range(80):
         estado = client.get("/pipeline/estado")
         if "Concluída" in estado.text:
             break
         time.sleep(0.05)
     assert "Concluída" in estado.text
+
+    # Histórico de execuções no SQLite e controle de pausa/retomada do agendador na tela Pipeline
+    r_pip = client.get("/pipeline")
+    assert r_pip.status_code == 200
+    assert "Histórico de execuções" in r_pip.text
+    assert "CONCLUIDA" in r_pip.text
+
+    r_pausa = client.post("/pipeline/agendador/pausar", follow_redirects=True)
+    assert r_pausa.status_code == 200
+    assert "Pausado" in r_pausa.text
+
+    r_retoma = client.post("/pipeline/agendador/retomar", follow_redirects=True)
+    assert r_retoma.status_code == 200
+    assert "Agendador retomado." in r_retoma.text

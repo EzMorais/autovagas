@@ -45,8 +45,78 @@
   </form>
 </section>
 
-<section class="card">
+<section class="card" style="margin-bottom: 16px;">
   <h2>Log ao vivo e resumo</h2>
   {% include "web/_pipeline_estado.html" %}
+</section>
+
+<section class="grid-2">
+  <div class="card">
+    <div class="between" style="margin-bottom: 10px;">
+      <h2 style="margin: 0;">Agendador automático</h2>
+      {% if agendador_estado and agendador_estado.pausado %}
+      <span class="badge badge-warn">Pausado</span>
+      {% elif agendador_cfg and agendador_cfg.ativo %}
+      <span class="badge badge-ok">Ativo</span>
+      {% else %}
+      <span class="badge badge-NOVA">Manual</span>
+      {% endif %}
+    </div>
+    <p class="sub" style="margin-bottom: 10px;">
+      Intervalo: <strong>{{ agendador_cfg.intervalo_horas if agendador_cfg else 6 }}h</strong> ·
+      Janela: <strong>{{ agendador_cfg.janela_inicio if agendador_cfg else '08:00' }}–{{ agendador_cfg.janela_fim if agendador_cfg else '22:00' }}</strong> ·
+      Máx/dia: <strong>{{ agendador_cfg.max_execucoes_dia if agendador_cfg else 4 }}</strong>
+    </p>
+    {% if agendador_estado %}
+    <div class="help" style="margin-bottom: 12px;">
+      Última execução agendada: {{ agendador_estado.ultima_execucao_em or 'nunca' }}<br>
+      Próxima prevista: {{ agendador_estado.proxima_execucao_em or '-' }}
+    </div>
+    {% endif %}
+    <div class="row">
+      <form method="post" action="/pipeline/agendador/pausar">
+        <button class="btn btn-sm" type="submit">Pausar agendador</button>
+      </form>
+      <form method="post" action="/pipeline/agendador/retomar">
+        <button class="btn btn-sm btn-primary" type="submit">Retomar agendador</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Histórico de execuções</h2>
+    <div class="table-wrap" style="box-shadow: none;">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Origem</th>
+            <th>Início</th>
+            <th>Status</th>
+            <th>Resumo</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ex in execucoes %}
+          <tr>
+            <td>#{{ ex.id }}</td>
+            <td>{{ ex.origem }}</td>
+            <td><span class="help">{{ ex.inicio_em }}</span></td>
+            <td>
+              <span class="badge {{ 'badge-ok' if ex.status == 'CONCLUIDA' else ('badge-err' if ex.status == 'ERRO' else 'badge-ENTREVISTA') }}">
+                {{ ex.status }}
+              </span>
+            </td>
+            <td><span class="help">{{ ex.resumo_texto or '-' }}</span></td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="5" style="text-align: center; color: var(--muted);">Nenhuma execução registrada no SQLite ainda.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
 </section>
 {% endblock %}

@@ -9,10 +9,11 @@ from typing import Optional
 
 import typer
 
+from autovagas.agendador import AgendadorPipeline
 from autovagas.config import carregar_llm_config, carregar_perfil, carregar_regras
 from autovagas.db import RepositorioVagas
 from autovagas.demo import criar_demo
-from autovagas.fontes.gupy import FonteGupy
+from autovagas.fontes import construir_fontes
 from autovagas.hub import gerar_hub, servir_hub
 from autovagas.llm.factory import criar_llm_para_papel
 from autovagas.pipeline import EnviadorManual, rodar_pipeline
@@ -135,7 +136,7 @@ def buscar(
     """Busca vagas nas fontes plugáveis configuradas e salva novas no banco."""
     regras = carregar_regras(regras_path)
     repo = RepositorioVagas(db)
-    fontes = [FonteGupy(urls_portais=gupy)] if gupy else []
+    fontes = construir_fontes(regras, gupy_extras=gupy)
     novas = 0
     for fonte in fontes:
         for vaga in fonte.buscar(regras):
@@ -164,8 +165,7 @@ def rodar(
     redator = criar_llm_para_papel(cfg_llm, "redator", override=llm)
     auditor = criar_llm_para_papel(cfg_llm, "auditor", override=llm)
     repo = RepositorioVagas(db)
-    fontes = [FonteGupy(urls_portais=gupy)] if gupy else []
-
+    fontes = construir_fontes(regras, gupy_extras=gupy)
     resumo = rodar_pipeline(
         perfil=perfil,
         regras=regras,
@@ -240,6 +240,40 @@ def hub(
     typer.echo(f"Hub gerado em: {destino}")
     if not no_open:
         webbrowser.open(destino.resolve().as_uri())
+
+
+@app.command()
+def agendar(
+    pasta: Path = typer.Option(Path("."), "--pasta", help="Pasta do projeto AutoVagas."),
+    uma_vez: bool = typer.Option(False, "--uma-vez", help="Verifica uma vez, executa se devido e encerra."),
+    intervalo_check: float = typer.Option(60.0, "--intervalo-check", min=1.0, help="Intervalo de verificação em segundos."),
+    llm: Optional[str] = typer.Option(None, "--llm", help="Override de provedor para todos os papéis."),
+    max_rodadas: int = typer.Option(2, "--max-rodadas", min=1, help="Máximo de rodadas na auditoria."),
+    sem_pdf: bool = typer.Option(False, "--sem-pdf", help="Gera apenas HTML sem tentar PDF."),
+) -> None:
+    """Executa o agendador automático da pipeline conforme regras.yaml."""
+    import time
+
+    ag = AgendadorPipeline(
+        pasta_base=pasta,
+        llm_override=llm,
+        max_rodadas=max_rodadas,
+        gerar_pdf=not sem_pdf,
+        log_fn=typer.echo,
+    )
+    if uma_vez:
+        rodou = ag.executar_se_devido()
+        if not rodou:
+            typer.echo("Agendador: nenhuma execução devida neste momento.")
+        return
+
+    typer.echo("Agendador AutoVagas em execução (Ctrl+C para encerrar)...")
+    try:
+        while True:
+            ag.executar_se_devido()
+            time.sleep(intervalo_check)
+    except KeyboardInterrupt:
+        typer.echo("Agendador encerrado.")
 
 
 @app.command("app")

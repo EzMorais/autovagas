@@ -6,7 +6,7 @@ from contextlib import contextmanager
 import csv
 import sqlite3
 from collections.abc import Iterator
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from autovagas.utils import normalizar_texto, normalizar_url
@@ -81,6 +81,43 @@ class RepositorioVagas:
             for col in ("curriculo_json", "auditoria_json"):
                 if col not in colunas_existentes:
                     conn.execute(f"ALTER TABLE vagas ADD COLUMN {col} TEXT NOT NULL DEFAULT ''")
+
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS execucoes_pipeline (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    origem TEXT NOT NULL DEFAULT 'manual',
+                    inicio_em TEXT NOT NULL,
+                    fim_em TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'RODANDO',
+                    buscadas INTEGER NOT NULL DEFAULT 0,
+                    novas_salvas INTEGER NOT NULL DEFAULT 0,
+                    prontas INTEGER NOT NULL DEFAULT 0,
+                    puladas INTEGER NOT NULL DEFAULT 0,
+                    pendentes INTEGER NOT NULL DEFAULT 0,
+                    pendentes_revisao INTEGER NOT NULL DEFAULT 0,
+                    erro TEXT NOT NULL DEFAULT '',
+                    resumo_texto TEXT NOT NULL DEFAULT ''
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS agendador_estado (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    pausado INTEGER NOT NULL DEFAULT 0,
+                    ultima_execucao_em TEXT NOT NULL DEFAULT '',
+                    proxima_execucao_em TEXT NOT NULL DEFAULT '',
+                    ultimo_status TEXT NOT NULL DEFAULT '',
+                    ultimo_erro TEXT NOT NULL DEFAULT ''
+                )
+                """
+            )
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO agendador_estado (id, pausado) VALUES (1, 0)
+                """
+            )
 
     @staticmethod
     def _row_para_vaga(row: sqlite3.Row) -> Vaga:
@@ -335,6 +372,149 @@ class RepositorioVagas:
             self.adicionar(vaga)
             importadas += 1
         return importadas
+
+    def contar_por_status(self) -> dict[str, int]:
+        """Retorna contagem de vagas por status e total."""
+        contagens = {st: 0 for st in STATUS_VALIDOS}
+        with self._conectar() as conn:
+            rows = conn.execute("SELECT status, COUNT(*) AS total FROM vagas GROUP BY status").fetchall()
+        for row in rows:
+            st = str(row["status"])
+            contagens[st] = int(row["total"])
+        contagens["TOTAL"] = sum(contagens.values())
+        return contagens
+
+    def registrar_execucao_inicio(self, origem: str = "manual", agora_em: str | None = None) -> int:
+        """Registra o início de uma execução da pipeline e retorna o ID."""
+        agora = agora_em or datetime.now().isoformat(timespec="seconds")
+        with self._conectar() as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO execucoes_pipeline (origem, inicio_em, status)
+                VALUES (?, ?, 'RODANDO')
+                """,
+                (origem, agora),
+            )
+            return int(cur.lastrowid)
+
+    def registrar_execucao_fim(
+        self,
+        exec_id: int,
+        resumo=None,
+        erro: str = "",
+    ) -> None:
+        """Finaliza o registro de execução no histórico."""
+        agora = datetime.now().isoformat(timespec="seconds")
+        if erro:
+            status = "ERRO"
+            buscadas = novas = prontas = puladas = pendentes = pendentes_rev = 0
+            resumo_texto = erro[:400]
+        elif resumo is not None:
+            status = "CONCLUIDA"
+            buscadas = int(resumo.buscadas)
+            novas = int(resumo.novas_salvas)
+            prontas = int(resumo.prontas)
+            puladas = int(resumo.puladas)
+            pendentes = int(resumo.pendentes)
+            pendentes_rev = int(resumo.pendentes_revisao)
+            resumo_texto = (
+                f"buscadas={buscadas}, novas={novas}, prontas={prontas}, "
+                f"puladas={puladas}, pendentes={pendentes}, revisao={pendentes_rev}"
+            )
+        else:
+            status = "CONCLUIDA"
+            buscadas = novas = prontas = puladas = pendentes = pendentes_rev = 0
+            resumo_texto = ""
+
+        with self._conectar() as conn:
+            conn.execute(
+                """
+                UPDATE execucoes_pipeline
+                SET fim_em = ?, status = ?, buscadas = ?, novas_salvas = ?,
+                    prontas = ?, puladas = ?, pendentes = ?, pendentes_revisao = ?,
+                    erro = ?, resumo_texto = ?
+                WHERE id = ?
+                """,
+                (
+                    agora,
+                    status,
+                    buscadas,
+                    novas,
+                    prontas,
+                    puladas,
+                    pendentes,
+                    pendentes_rev,
+                    erro,
+                    resumo_texto,
+                    exec_id,
+                ),
+            )
+
+    def listar_execucoes(self, limite: int = 20) -> list[dict]:
+        """Lista as execuções recentes da pipeline."""
+        with self._conectar() as conn:
+            rows = conn.execute(
+                "SELECT * FROM execucoes_pipeline ORDER BY id DESC LIMIT ?",
+                (limite,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def contar_execucoes_agendador_hoje(self, hoje: date | None = None) -> int:
+        """Conta quantas execuções iniciadas pelo agendador ocorreram na data."""
+        ref = (hoje or datetime.now().date()).isoformat()
+        with self._conectar() as conn:
+            row = conn.execute(
+                """
+                SELECT COUNT(*) AS total FROM execucoes_pipeline
+                WHERE origem = 'agendador' AND inicio_em LIKE ? AND status != 'ERRO'
+                """,
+                (f"{ref}%",),
+            ).fetchone()
+        return int(row["total"]) if row else 0
+
+    def obter_estado_agendador(self) -> dict:
+        """Retorna o estado persistido do agendador interno."""
+        with self._conectar() as conn:
+            row = conn.execute("SELECT * FROM agendador_estado WHERE id = 1").fetchone()
+        if not row:
+            return {
+                "pausado": False,
+                "ultima_execucao_em": "",
+                "proxima_execucao_em": "",
+                "ultimo_status": "",
+                "ultimo_erro": "",
+            }
+        dados = dict(row)
+        dados["pausado"] = bool(dados.get("pausado", 0))
+        return dados
+
+    def atualizar_estado_agendador(
+        self,
+        *,
+        pausado: bool | None = None,
+        ultima_execucao_em: str | None = None,
+        proxima_execucao_em: str | None = None,
+        ultimo_status: str | None = None,
+        ultimo_erro: str | None = None,
+    ) -> dict:
+        """Atualiza campos do estado do agendador no SQLite."""
+        atual = self.obter_estado_agendador()
+        novo_pausado = int(atual["pausado"] if pausado is None else pausado)
+        nova_ult = atual["ultima_execucao_em"] if ultima_execucao_em is None else ultima_execucao_em
+        nova_prox = atual["proxima_execucao_em"] if proxima_execucao_em is None else proxima_execucao_em
+        novo_st = atual["ultimo_status"] if ultimo_status is None else ultimo_status
+        novo_err = atual["ultimo_erro"] if ultimo_erro is None else ultimo_erro
+        with self._conectar() as conn:
+            conn.execute(
+                """
+                UPDATE agendador_estado
+                SET pausado = ?, ultima_execucao_em = ?, proxima_execucao_em = ?,
+                    ultimo_status = ?, ultimo_erro = ?
+                WHERE id = 1
+                """,
+                (novo_pausado, nova_ult, nova_prox, novo_st, novo_err),
+            )
+        return self.obter_estado_agendador()
 
     def exportar_csv(self, caminho: Path, delimitador: str = ";") -> Path:
         """Exporta todas as vagas para CSV com BOM UTF-8."""
