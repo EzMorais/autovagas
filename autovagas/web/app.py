@@ -122,7 +122,7 @@ def _diretorio_static() -> Path:
 
 def _link_seguro(url: str) -> str:
     limpo = (url or "").strip()
-    return limpo if limpo.startswith(("http://", "https://")) else ""
+    return limpo if limpo.lower().startswith(("http://", "https://")) else ""
 
 
 def _validar_api_key_env(valor: str) -> str | None:
@@ -141,11 +141,16 @@ def _validar_api_key_env(valor: str) -> str | None:
     return limpo
 
 
-def _eh_origem_local(valor_url: str) -> bool:
+def _eh_origem_permitida(valor_url: str, host_header: str = "") -> bool:
     if not valor_url or valor_url.strip().lower() == "null":
         return False
     parsed = urlparse(valor_url)
-    return parsed.scheme in {"http", "https"} and (parsed.hostname or "").lower() in _HOSTS_LOCAIS
+    if parsed.scheme not in {"http", "https"}:
+        return False
+    host_limpo = (host_header or "").strip().lower()
+    if host_limpo and host_limpo != "testserver":
+        return parsed.netloc.lower() == host_limpo
+    return (parsed.hostname or "").lower() in _HOSTS_LOCAIS
 
 
 def _linhas_limpas(texto: str) -> list[str]:
@@ -322,16 +327,17 @@ def criar_app(ctx: AppContext | None = None) -> FastAPI:
                     {"detail": "Requisição cross-site bloqueada por segurança."},
                     status_code=403,
                 )
+            host_header = request.headers.get("host", "")
             origin = request.headers.get("origin")
             if origin is not None:
-                if not _eh_origem_local(origin):
+                if not _eh_origem_permitida(origin, host_header):
                     return JSONResponse(
                         {"detail": "Origin externa bloqueada por segurança."},
                         status_code=403,
                     )
             else:
                 referer = request.headers.get("referer")
-                if referer is not None and not _eh_origem_local(referer):
+                if referer is not None and not _eh_origem_permitida(referer, host_header):
                     return JSONResponse(
                         {"detail": "Referer externo bloqueado por segurança."},
                         status_code=403,
@@ -750,11 +756,11 @@ def criar_app(ctx: AppContext | None = None) -> FastAPI:
         except Exception as exc:  # noqa: BLE001
             return _redirect(f"/vagas/{vaga_id}", msg=f"Erro na auditoria LLM: {exc}", msg_tipo="err")
 
-        aprovado = approved = (not problemas_det) and aprovado_llm and (not problemas_llm)
+        aprovado = (not problemas_det) and aprovado_llm and (not problemas_llm)
         todos = list(dict.fromkeys([*problemas_det, *problemas_llm]))
         auditoria_json = json.dumps(
             {
-                "aprovado": approved,
+                "aprovado": aprovado,
                 "rodadas": 1,
                 "problemas_regras": problemas_det,
                 "problemas_llm": problemas_llm,

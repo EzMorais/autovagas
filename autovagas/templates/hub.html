@@ -84,7 +84,7 @@
 const D = __DADOS__;
 const CATS = ["Pronta", "Enviada", "Entrevista", "Pendente", "Recusada", "Pulada"];
 let filtro = "", q = "";
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 document.getElementById("temaBtn").onclick = () => {
   const root = document.documentElement;

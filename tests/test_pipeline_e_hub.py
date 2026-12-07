@@ -113,3 +113,101 @@ def test_cli_fluxo_completo_em_pasta_temporaria(tmp_path: Path, monkeypatch) -> 
     r_hub = runner.invoke(app, ["hub", "--no-open"])
     assert r_hub.exit_code == 0
     assert (tmp_path / "saida" / "hub.html").exists()
+
+    # vaga list, export-csv, import-csv, enviar, demo --force
+    r_list = runner.invoke(app, ["vaga", "list"])
+    assert r_list.exit_code == 0
+    assert "Empresa" in r_list.stdout
+
+    csv_out = tmp_path / "out.csv"
+    r_exp = runner.invoke(app, ["vaga", "export-csv", str(csv_out)])
+    assert r_exp.exit_code == 0
+    assert csv_out.exists()
+
+    r_imp = runner.invoke(app, ["vaga", "import-csv", str(csv_out)])
+    assert r_imp.exit_code == 0
+    assert "0 vaga(s) importada(s)" in r_imp.stdout
+
+    r_env = runner.invoke(app, ["enviar", "1", "--no-open"])
+    assert r_env.exit_code == 0
+
+    r_env_err = runner.invoke(app, ["enviar", "999", "--no-open"])
+    assert r_env_err.exit_code == 1
+
+    r_add_err = runner.invoke(app, ["vaga", "add", "--texto", str(tmp_path / "nao_existe.txt"), "--llm", "falso"])
+    assert r_add_err.exit_code == 1
+
+    demo_dir = tmp_path / "demo_cli"
+    assert runner.invoke(app, ["demo", "--pasta", str(demo_dir)]).exit_code == 0
+    assert runner.invoke(app, ["demo", "--pasta", str(demo_dir)]).exit_code == 1
+    assert runner.invoke(app, ["demo", "--pasta", str(demo_dir), "--force"]).exit_code == 0
+
+
+def test_pipeline_com_fonte_limite_diario_reprovacao_e_pdf_mock(tmp_path: Path, monkeypatch) -> None:
+    import subprocess
+    from autovagas import curriculo as cur_mod
+    from autovagas.fontes.base import Fonte
+    from autovagas.pipeline import copiar_para_clipboard
+
+    perfil = carregar_perfil(EXEMPLOS / "perfil.example.yaml")
+    regras = carregar_regras(EXEMPLOS / "regras.example.yaml")
+    regras.limite_envios_dia = 1
+    repo = RepositorioVagas(tmp_path / "dados" / "p.db")
+
+    class _FonteMock(Fonte):
+        nome = "mock"
+
+        def buscar(self, regras_arg):
+            return [
+                Vaga(
+                    empresa="Empresa Alfa",
+                    titulo="Analista de Operações",
+                    cidade="Cidade Exemplo/UF",
+                    modalidade="hibrido",
+                    link="https://exemplo.com/m1",
+                    descricao="Atuação com processos e indicadores.",
+                ),
+                Vaga(
+                    empresa="Empresa Alfa 2",
+                    titulo="Analista de Processos",
+                    cidade="Cidade Exemplo/UF",
+                    modalidade="hibrido",
+                    link="https://exemplo.com/m2",
+                    descricao="Atuação com processos e indicadores.",
+                ),
+            ]
+
+    monkeypatch.setattr(
+        cur_mod,
+        "gerar_pdf_playwright",
+        lambda html_p, pdf_p: (None, "Playwright indisponível para teste"),
+    )
+    logs: list[str] = []
+    resumo = rodar_pipeline(
+        perfil=perfil,
+        regras=regras,
+        repo=repo,
+        redator=FakeLLM(),
+        auditor=FakeLLM(),
+        fontes=[_FonteMock()],
+        pasta_saida=tmp_path / "saida",
+        gerar_pdf=True,
+        log_fn=logs.append,
+    )
+    assert resumo.buscadas == 2
+    assert resumo.novas_salvas == 2
+    assert resumo.prontas == 1
+    assert any("Limite diário" in a for a in resumo.avisos)
+    assert any("Playwright indisponível" in a for a in resumo.avisos)
+    assert len(logs) > 0
+
+    # Bloqueio no EnviadorManual
+    vaga_bloqueada = Vaga(empresa="X", titulo="Analista", descricao="Solicita captcha no envio.")
+    res_bloq = EnviadorManual(abrir_navegador=False, copiar_caminho=False).enviar(vaga_bloqueada)
+    assert res_bloq.sucesso is False
+    assert res_bloq.status_sugerido == "PENDENTE"
+
+    # Clipboard mockado
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: subprocess.CompletedProcess(a[0], 0))
+    assert copiar_para_clipboard("abc") is True
+    assert copiar_para_clipboard("") is False

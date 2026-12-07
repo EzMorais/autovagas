@@ -53,7 +53,7 @@
                   Testar conexão
                 </button>
                 <a class="btn btn-sm" href="/llms?editar={{ item.nome }}#formProvedor">Editar</a>
-                <form method="post" action="/llms/excluir/{{ item.nome }}" onsubmit="return confirm('Remover provedor {{ item.nome }}?');">
+                <form method="post" action="/llms/excluir/{{ item.nome }}" data-nome="{{ item.nome }}" onsubmit="return confirm('Remover provedor ' + this.dataset.nome + '?');">
                   <button class="btn btn-sm btn-danger" type="submit">Excluir</button>
                 </form>
               </div>

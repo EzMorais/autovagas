@@ -59,7 +59,12 @@ def gerar_hub(
     template = template_path.read_text(encoding="utf-8")
 
     dados = [_serializar_vaga(v) for v in repo.listar()]
-    dados_json = json.dumps(dados, ensure_ascii=False).replace("</", "<\\/")
+    dados_json = (
+        json.dumps(dados, ensure_ascii=False)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+    )
     atualizado = datetime.now().strftime("%Y-%m-%d %H:%M")
 
     html_final = template.replace("__DADOS__", dados_json).replace("__ATUALIZADO__", atualizado)

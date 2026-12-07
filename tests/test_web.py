@@ -358,6 +358,70 @@ def test_bloqueio_post_origin_externa_e_escapamento_xss(tmp_path: Path, demo_mod
     assert "&lt;script&gt;alert" in r_xss.text
     assert 'href="javascript:' not in r_xss.text
 
+    # Escapamento em /vagas, / (painel via PENDENTE) e hub.html
+    vaga_id = int(r_xss.url.path.rsplit("/", 1)[-1])
+    client.post(
+        f"/vagas/{vaga_id}/status",
+        data={"status": "PENDENTE", "observacao": "<img src=x onerror=alert('obs')>"},
+    )
+    for rota in ("/", "/vagas", f"/vagas/{vaga_id}"):
+        resp_tela = client.get(rota)
+        assert resp_tela.status_code == 200
+        assert "<script>alert('xss')</script>" not in resp_tela.text
+        assert "<img src=x onerror=alert" not in resp_tela.text
+
+    # Porta diferente no Origin contra Host explícito deve ser bloqueada (403)
+    r_porta = client.post(
+        "/vagas/1/status",
+        data={"status": "ENVIADA", "observacao": "x"},
+        headers={"Host": "127.0.0.1:8765", "Origin": "http://127.0.0.1:9999"},
+    )
+    assert r_porta.status_code == 403
+
+
+def test_checagem_origin_em_todos_os_posts_e_hub_xss(tmp_path: Path, demo_modelo: Path) -> None:
+    from autovagas.hub import gerar_hub
+
+    client, demo_dir = _client_demo(tmp_path, demo_modelo)
+    posts = [
+        ("/onboarding/passo1", {"nome": "X", "cidade": "Y"}),
+        ("/onboarding/passo2", {}),
+        ("/onboarding/passo3", {"tipo": "falso"}),
+        ("/vagas/adicionar", {"texto": "Empresa: A\nVaga: B"}),
+        ("/vagas/1/status", {"status": "ENVIADA"}),
+        ("/vagas/1/editar", {"empresa": "A", "titulo": "B"}),
+        ("/vagas/1/gerar", {}),
+        ("/vagas/1/auditar", {}),
+        ("/vagas/1/excluir", {}),
+        ("/pipeline/rodar", {"llm_override": "falso"}),
+        ("/perfil", {"nome": "A", "cidade": "B"}),
+        ("/regras", {}),
+        ("/llms/provedor", {"nome": "p", "tipo": "falso"}),
+        ("/llms/papeis", {"redator": "falso", "auditor": "falso"}),
+        ("/llms/testar/falso", {}),
+        ("/llms/excluir/falso", {}),
+    ]
+    for rota, dados in posts:
+        r = client.post(rota, data=dados, headers={"Origin": "https://atacante.example"})
+        assert r.status_code == 403, f"POST {rota} não bloqueou Origin externa"
+
+    # Hub estático deve escapar '<' e '\'' no JSON/HTML
+    repo = AppContext(pasta_base=demo_dir).repo()
+    from autovagas.vagas import Vaga
+
+    repo.adicionar(
+        Vaga(
+            empresa="</script><script>alert(1)</script>'",
+            titulo="Vaga 'XSS' <img src=x>",
+            cidade="Cidade/UF",
+            observacao="Obs '</script>",
+        )
+    )
+    hub_path = gerar_hub(repo, tmp_path / "hub_xss.html")
+    hub_txt = hub_path.read_text(encoding="utf-8")
+    assert "</script><script>alert(1)</script>" not in hub_txt
+    assert "&#39;" in hub_txt or "\\u003c" in hub_txt
+
 
 def test_pipeline_web_e_cli_demo(tmp_path: Path) -> None:
     demo_cli = tmp_path / "cli_demo"
