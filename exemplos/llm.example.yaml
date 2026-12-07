@@ -1,0 +1,54 @@
+# Nunca coloque chaves reais neste arquivo; use apenas nomes de variáveis de ambiente.
+max_tentativas: 3
+backoff_inicial: 1.0
+
+papeis:
+  redator:
+    - openai_padrao
+    - ollama_local
+  auditor:
+    - anthropic_auditor
+    - openai_padrao
+  extrator:
+    - openai_padrao
+    - ollama_local
+
+provedores:
+  openai_padrao:
+    tipo: openai
+    modelo: gpt-4o-mini
+    base_url: https://api.openai.com/v1
+    api_key_env: OPENAI_API_KEY
+    temperatura: 0.2
+
+  openrouter_exemplo:
+    tipo: openai
+    modelo: meta-llama/llama-3.1-8b-instruct:free
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
+
+  anthropic_auditor:
+    tipo: anthropic
+    modelo: claude-3-5-haiku-latest
+    api_key_env: ANTHROPIC_API_KEY
+    temperatura: 0.1
+
+  gemini_exemplo:
+    tipo: gemini
+    modelo: gemini-2.0-flash
+    api_key_env: GEMINI_API_KEY
+
+  ollama_local:
+    tipo: ollama
+    modelo: llama3.1
+    base_url: http://localhost:11434
+
+  cli_exemplo:
+    tipo: cli
+    comando:
+      - llm
+      - -m
+      - gpt-4o-mini
+
+  falso:
+    tipo: falso

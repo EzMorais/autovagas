@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Currículo – {{ perfil.nome }}</title>
+<style>
+  @page { size: A4; margin: 13mm 15mm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", Calibri, Arial, sans-serif;
+    font-size: 10pt;
+    line-height: 1.35;
+    color: #161a1d;
+    margin: 0;
+  }
+  header { margin-bottom: 8pt; }
+  h1 { font-size: 18pt; margin: 0 0 2pt; letter-spacing: .2pt; color: #0b132b; }
+  .contato { font-size: 9.5pt; color: #444; margin: 0; }
+  .objetivo { font-size: 11pt; font-weight: 600; margin: 6pt 0 0; color: #1c2541; }
+  h2 {
+    font-size: 10.5pt;
+    text-transform: uppercase;
+    letter-spacing: .6pt;
+    border-bottom: 1px solid #9aa5b1;
+    padding-bottom: 2pt;
+    margin: 10pt 0 5pt;
+    color: #0b132b;
+  }
+  p { margin: 0 0 3pt; }
+  .comp p { margin: 0 0 2pt; }
+  .exp { margin: 0 0 6pt; break-inside: avoid; }
+  .exp .topo { display: flex; justify-content: space-between; gap: 8pt; }
+  .exp .cargo { font-weight: 700; }
+  .per { white-space: nowrap; color: #444; font-size: 9.5pt; }
+  ul { margin: 2pt 0 0 14pt; padding: 0; }
+  li { margin: 0 0 1.5pt; }
+  .linha { display: flex; justify-content: space-between; gap: 8pt; margin: 0 0 2pt; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>{{ perfil.nome }}</h1>
+    <p class="contato">
+      {{ perfil.cidade }}
+      {%- if perfil.telefone %} · {{ perfil.telefone }}{% endif -%}
+      {%- if perfil.email %} · {{ perfil.email }}{% endif -%}
+      {%- if perfil.linkedin %} · {{ perfil.linkedin }}{% endif -%}
+      {%- if perfil.portfolio %} · {{ perfil.portfolio }}{% endif -%}
+    </p>
+    <p class="objetivo">Objetivo: {{ conteudo.objetivo }}</p>
+  </header>
+
+  <section>
+    <h2>Resumo</h2>
+    <p>{{ conteudo.resumo }}</p>
+  </section>
+
+  <section>
+    <h2>Competências</h2>
+    <div class="comp">
+      {% for titulo, texto in conteudo.competencias %}
+      <p><strong>{{ titulo }}:</strong> {{ texto }}</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if perfil.experiencias %}
+  <section>
+    <h2>Experiência profissional</h2>
+    {% for exp in perfil.experiencias %}
+    <div class="exp">
+      <div class="topo">
+        <span><span class="cargo">{{ exp.cargo }}</span> – {{ exp.empresa }}{% if exp.local %}, {{ exp.local }}{% endif %}</span>
+        <span class="per">{{ exp.periodo }}</span>
+      </div>
+      {% if exp.atividades %}
+      <ul>
+        {% for item in exp.atividades %}<li>{{ item }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if perfil.formacao %}
+  <section>
+    <h2>Formação</h2>
+    {% for form in perfil.formacao %}
+    <div class="linha">
+      <span><strong>{{ form.curso }}</strong> – {{ form.instituicao }}</span>
+      <span class="per">{{ form.periodo }}</span>
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if perfil.projetos %}
+  <section>
+    <h2>Projetos</h2>
+    {% for proj in perfil.projetos %}
+    <div class="exp">
+      <p><strong>{{ proj.nome }}</strong></p>
+      {% if proj.descricao is string %}
+      <p>{{ proj.descricao }}</p>
+      {% else %}
+      <ul>
+        {% for item in proj.descricao %}<li>{{ item }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if perfil.idiomas or perfil.certificados %}
+  <section>
+    <h2>Idiomas e Certificações</h2>
+    {% if perfil.idiomas %}
+    <p><strong>Idiomas:</strong> {% for idm in perfil.idiomas %}{{ idm.idioma }} ({{ idm.nivel }}){% if not loop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}
+    {% for cert in perfil.certificados %}
+    <p>{{ cert }}</p>
+    {% endfor %}
+  </section>
+  {% endif %}
+</body>
+</html>

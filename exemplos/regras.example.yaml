@@ -1,0 +1,40 @@
+cidades_aceitas:
+  - Cidade Exemplo/UF
+  - Outra Cidade/UF
+
+modalidades_aceitas:
+  - presencial
+  - hibrido
+  - remoto
+
+areas:
+  operacoes:
+    - operacoes
+    - processos
+    - administrativo
+    - indicadores
+    - analista
+    - assistente
+  atendimento:
+    - atendimento
+    - suporte
+    - relacionamento
+
+empresas_bloqueadas:
+  - Empresa Bloqueada S.A.
+
+frases_proibidas:
+  - altamente motivada
+  - apaixonada por desafios
+  - fora da caixa
+  - proativa e dinamica
+
+frases_aprovadas:
+  - foco em organização e clareza nas entregas
+  - acompanhamento de indicadores
+
+tom: formal, direto e natural
+max_dias_publicacao: 30
+limite_envios_dia: 10
+tamanho_resumo_min: 80
+tamanho_resumo_max: 900

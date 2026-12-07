@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoVagas – Hub de Candidaturas</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --txt: #1d232b; --mut: #64707d; --line: #e2e6ec;
+    --pronta: #0f766e; --enviada: #1f7a4d; --entrevista: #2563eb;
+    --pendente: #b7791f; --recusada: #c0392b; --pulada: #6b7280;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-tema="claro"]) {
+      --bg: #12151a; --card: #1a1f26; --txt: #e6e8eb; --mut: #9aa3ad; --line: #2a313b;
+    }
+  }
+  :root[data-tema="escuro"] {
+    --bg: #12151a; --card: #1a1f26; --txt: #e6e8eb; --mut: #9aa3ad; --line: #2a313b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--txt); }
+  main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 40px; }
+  .topo { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  h1 { font-size: 21px; margin: 0 0 2px; }
+  .sub { color: var(--mut); margin: 0; font-size: 13px; }
+  .tema-btn {
+    background: var(--card); color: var(--txt); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 12px; cursor: pointer; font: inherit;
+  }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px; cursor: pointer; transition: transform .08s ease;
+  }
+  .card:hover { transform: translateY(-1px); }
+  .card.on { outline: 2px solid var(--txt); }
+  .card b { display: block; font-size: 24px; line-height: 1.2; }
+  .card span { color: var(--mut); font-size: 13px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  input {
+    flex: 1; min-width: 240px; padding: 9px 12px; border: 1px solid var(--line);
+    border-radius: 6px; background: var(--card); color: var(--txt); font: inherit;
+  }
+  .wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--mut); font-weight: 600; white-space: nowrap; }
+  td.obs { color: var(--mut); max-width: 340px; }
+  a { color: inherit; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; color: #fff; font-size: 12px; white-space: nowrap; }
+  .Pronta { background: var(--pronta); }
+  .Enviada { background: var(--enviada); }
+  .Entrevista { background: var(--entrevista); }
+  .Pendente { background: var(--pendente); }
+  .Recusada { background: var(--recusada); }
+  .Pulada { background: var(--pulada); }
+  .substatus { display: block; font-size: 11px; color: var(--mut); margin-top: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="topo">
+    <div>
+      <h1>AutoVagas – Hub de Candidaturas</h1>
+      <p class="sub">Atualizado em __ATUALIZADO__. Gerado a partir de <code>dados/autovagas.db</code>.</p>
+    </div>
+    <button class="tema-btn" id="temaBtn" type="button">Alternar tema</button>
+  </div>
+  <div class="cards" id="cards"></div>
+  <div class="bar"><input id="q" placeholder="Buscar por empresa, vaga, local, fonte ou observação"></div>
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th><th>Status</th><th>Data</th><th>Empresa</th><th>Vaga</th><th>Local</th><th>Fonte</th><th>Currículo</th><th>Observação</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</main>
+<script>
+const D = __DADOS__;
+const CATS = ["Pronta", "Enviada", "Entrevista", "Pendente", "Recusada", "Pulada"];
+let filtro = "", q = "";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+document.getElementById("temaBtn").onclick = () => {
+  const root = document.documentElement;
+  const atual = root.getAttribute("data-tema");
+  if (atual === "escuro") root.setAttribute("data-tema", "claro");
+  else root.setAttribute("data-tema", "escuro");
+};
+
+function render() {
+  const cards = [["", "Total", D.length], ...CATS.map(c => [c, c, D.filter(d => d.cat === c).length])];
+  document.getElementById("cards").innerHTML = cards.map(([k, n, v]) =>
+    `<div class="card ${filtro === k ? "on" : ""}" data-k="${k}"><b>${v}</b><span>${n}</span></div>`).join("");
+  document.querySelectorAll(".card").forEach(e => e.onclick = () => { filtro = e.dataset.k; render(); });
+
+  const t = q.toLowerCase();
+  const L = D.filter(d => (!filtro || d.cat === filtro) &&
+    (!t || [d.empresa, d.titulo, d.cidade, d.fonte, d.obs, d.status].join(" ").toLowerCase().includes(t)))
+    .sort((a, b) => CATS.indexOf(a.cat) - CATS.indexOf(b.cat) || (b.id - a.id));
+
+  document.getElementById("rows").innerHTML = L.map(d => `<tr>
+    <td>#${d.id}</td>
+    <td><span class="tag ${d.cat}">${d.cat}</span>${d.status !== d.cat.toUpperCase() ? `<span class="substatus">${esc(d.status)}</span>` : ""}</td>
+    <td>${esc(d.data)}</td>
+    <td>${esc(d.empresa)}</td>
+    <td>${d.link ? `<a href="${esc(d.link)}" target="_blank" rel="noopener">${esc(d.titulo)}</a>` : esc(d.titulo)}</td>
+    <td>${esc(d.cidade)}${d.modalidade ? ` (${esc(d.modalidade)})` : ""}</td>
+    <td>${esc(d.fonte)}</td>
+    <td>${d.curriculo ? `<code>${esc(d.curriculo)}</code>` : "-"}</td>
+    <td class="obs">${esc(d.obs)}</td>
+  </tr>`).join("");
+}
+
+document.getElementById("q").oninput = e => { q = e.target.value; render(); };
+render();
+</script>
+</body>
+</html>

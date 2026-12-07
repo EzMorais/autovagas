@@ -1,0 +1,12 @@
+Empresa: Empresa Gama
+Título: Analista de Operações Júnior
+Cidade: Cidade Exemplo/UF
+Modalidade: Híbrido
+
+Descrição:
+Buscamos pessoa para atuar no acompanhamento de processos internos, organização de planilhas
+e atualização de indicadores operacionais junto às equipes de atendimento e logística.
+
+Requisitos:
+- Experiência com rotinas administrativas e operações.
+- Boa organização e comunicação clara.

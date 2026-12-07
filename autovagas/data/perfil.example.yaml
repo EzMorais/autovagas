@@ -1,0 +1,65 @@
+nome: Maria Exemplo
+cidade: Cidade Exemplo/UF
+telefone: (00) 90000-0000
+email: maria.exemplo@exemplo.com
+linkedin: linkedin.com/in/maria-exemplo
+portfolio: ""
+
+objetivo_padrao: Analista de Operações e Processos
+
+resumo_padrao: >-
+  Profissional com experiência em operações administrativas, acompanhamento de indicadores,
+  padronização de rotinas e suporte a equipes multidisciplinares, com foco em organização e
+  clareza nas entregas.
+
+experiencias:
+  - cargo: Assistente de Operações
+    empresa: Empresa Alfa
+    local: Cidade Exemplo/UF
+    periodo: 2022 – Atual
+    atividades:
+      - Acompanhamento diário de pedidos, prazos e relatórios operacionais em planilhas.
+      - Padronização de fluxos internos e atendimento a solicitações de clientes e fornecedores.
+      - Apoio na conferência de documentos fiscais e registros em sistema interno.
+
+  - cargo: Auxiliar Administrativo
+    empresa: Comércio Modelo Ltda
+    local: Cidade Exemplo/UF
+    periodo: 2020 – 2022
+    atividades:
+      - Controle de arquivos, cadastro de clientes e atualização de planilhas de acompanhamento.
+      - Apoio à coordenação nas rotinas de compras e conciliação de notas.
+
+formacao:
+  - curso: Tecnologia em Gestão Empresarial
+    instituicao: Faculdade Exemplo
+    periodo: 2020 – 2023
+
+competencias:
+  - titulo: Operações e Processos
+    itens:
+      - Padronização de rotinas
+      - Acompanhamento de indicadores
+      - Atendimento a clientes e fornecedores
+  - titulo: Ferramentas
+    itens:
+      - Planilhas eletrônicas
+      - Edição de textos e apresentações
+      - Sistemas administrativos internos
+
+projetos:
+  - nome: Guia Interno de Rotinas Operacionais
+    descricao: Documentação passo a passo dos procedimentos da área para integração de novos colaboradores.
+
+certificados:
+  - Curso de Organização de Processos Administrativos (40h)
+
+idiomas:
+  - idioma: Português
+    nivel: Nativo
+  - idioma: Inglês
+    nivel: Intermediário
+
+respostas_comuns:
+  disponibilidade: Disponibilidade imediata para início.
+  pretensao_salarial: A combinar conforme pacote de benefícios da posição.

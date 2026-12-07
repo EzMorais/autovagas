@@ -1,0 +1,30 @@
+# Configurações pessoais e credenciais
+perfil.yaml
+regras.yaml
+llm.yaml
+.env
+
+# Dados e saídas geradas
+dados/
+saida/
+*.db
+*.sqlite
+*.sqlite3
+*.pdf
+
+# Relatório local de build
+RELATORIO-BUILD.md
+
+# Python / Testes / Ambientes
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/
+.coverage
+htmlcov/
