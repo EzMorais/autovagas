@@ -12,6 +12,7 @@ demo/
 *.sqlite
 *.sqlite3
 *.pdf
+!docs/linkedin/carrossel.pdf
 
 # Relatório local de build
 RELATORIO-BUILD.md

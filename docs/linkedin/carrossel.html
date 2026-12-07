@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>AutoVagas – Carrossel LinkedIn</title>
+<style>
+  @page { size: 1080px 1080px; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0b111a;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    color: #e2e8f0;
+  }
+  .slide {
+    width: 1080px;
+    height: 1080px;
+    padding: 76px 82px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    page-break-after: always;
+    break-after: page;
+    background: radial-gradient(circle at 90% 10%, rgba(20, 184, 166, 0.16), transparent 45%),
+                linear-gradient(155deg, #0b111a 0%, #111b29 55%, #0f172a 100%);
+    border-bottom: 1px solid #1e293b;
+  }
+  .slide.light {
+    background: radial-gradient(circle at 92% 12%, rgba(15, 118, 110, 0.10), transparent 48%),
+                linear-gradient(155deg, #f8fafc 0%, #f1f5f9 100%);
+    color: #0f172a;
+  }
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-weight: 700;
+    font-size: 24px;
+    letter-spacing: -0.02em;
+  }
+  .brand-mark {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: #0f766e;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 800;
+  }
+  .pill {
+    padding: 10px 20px;
+    border-radius: 999px;
+    border: 1px solid rgba(20, 184, 166, 0.45);
+    background: rgba(15, 118, 110, 0.16);
+    color: #2dd4bf;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .light .pill {
+    background: #ccfbf1;
+    border-color: #0f766e;
+    color: #0f766e;
+  }
+  .content {
+    margin: auto 0;
+  }
+  h1 {
+    font-size: 64px;
+    line-height: 1.08;
+    margin: 0 0 28px;
+    letter-spacing: -0.03em;
+    font-weight: 800;
+  }
+  h2 {
+    font-size: 52px;
+    line-height: 1.12;
+    margin: 0 0 24px;
+    letter-spacing: -0.025em;
+    font-weight: 800;
+  }
+  .accent { color: #2dd4bf; }
+  .light .accent { color: #0f766e; }
+  .lead {
+    font-size: 30px;
+    line-height: 1.42;
+    color: #94a3b8;
+    margin: 0 0 34px;
+    max-width: 880px;
+  }
+  .light .lead { color: #475569; }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  .box {
+    background: rgba(19, 27, 38, 0.88);
+    border: 1px solid #243041;
+    border-radius: 18px;
+    padding: 28px;
+  }
+  .light .box {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  }
+  .box h3 {
+    margin: 0 0 10px;
+    font-size: 26px;
+    color: #f8fafc;
+  }
+  .light .box h3 { color: #0f172a; }
+  .box p {
+    margin: 0;
+    font-size: 21px;
+    line-height: 1.45;
+    color: #94a3b8;
+  }
+  .light .box p { color: #475569; }
+  .step-num {
+    display: inline-block;
+    font-size: 17px;
+    font-weight: 800;
+    color: #2dd4bf;
+    margin-bottom: 10px;
+    letter-spacing: 0.05em;
+  }
+  .light .step-num { color: #0f766e; }
+  .list-big {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .list-big li {
+    background: rgba(19, 27, 38, 0.88);
+    border: 1px solid #243041;
+    border-left: 6px solid #14b8a6;
+    border-radius: 14px;
+    padding: 22px 26px;
+    font-size: 25px;
+    line-height: 1.38;
+  }
+  .light .list-big li {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    border-left: 6px solid #0f766e;
+    color: #0f172a;
+  }
+  .list-big strong { display: block; margin-bottom: 4px; font-size: 27px; }
+  .list-big span { color: #94a3b8; font-size: 22px; }
+  .light .list-big span { color: #475569; }
+  .code-card {
+    background: #090e16;
+    border: 1px solid #243041;
+    border-radius: 16px;
+    padding: 26px 30px;
+    font-family: Consolas, Menlo, monospace;
+    font-size: 21px;
+    line-height: 1.55;
+    color: #e2e8f0;
+  }
+  .footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 22px;
+    border-top: 1px solid rgba(148, 163, 184, 0.22);
+    font-size: 20px;
+    color: #94a3b8;
+  }
+  .light .footer { color: #475569; }
+  .cta-url {
+    display: inline-block;
+    margin-top: 18px;
+    padding: 22px 34px;
+    border-radius: 16px;
+    background: #0f766e;
+    color: #ffffff;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+</style>
+</head>
+<body>
+
+  <!-- SLIDE 1: PROBLEMA -->
+  <section class="slide">
+    <div class="top-bar">
+      <div class="brand"><span class="brand-mark">AV</span><span>AutoVagas</span></div>
+      <span class="pill">01 · O Problema</span>
+    </div>
+    <div class="content">
+      <h1>Candidatar-se bem toma horas.<br><span class="accent">Usar IA sem controle inventa fatos.</span></h1>
+      <p class="lead">Quem busca emprego enfrenta três gargalos reais toda semana:</p>
+      <ul class="list-big">
+        <li><strong>Anúncios espalhados e repetidos</strong><span>Filtrar cidade, modalidade e requisitos manualmente cansa e gera retrabalho.</span></li>
+        <li><strong>Currículos genéricos ignoram a vaga</strong><span>Adaptar resumo e competências para cada posição exige tempo.</span></li>
+        <li><strong>LLMs inventam números e ferramentas</strong><span>Sem auditoria rígida, a IA adiciona experiências que não existem no seu perfil.</span></li>
+      </ul>
+    </div>
+    <div class="footer">
+      <span>Projeto Open Source · Python + FastAPI + LLMs</span>
+      <span>1 / 8</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 2: SOLUÇÃO -->
+  <section class="slide light">
+    <div class="top-bar">
+      <div class="brand"><span class="brand-mark">AV</span><span>AutoVagas</span></div>
+      <span class="pill">02 · A Solução</span>
+    </div>
+    <div class="content">
+      <h2>Uma pipeline local que organiza tudo e <span class="accent">nunca inventa seu currículo.</span></h2>
+      <p class="lead">Seus dados ficam em arquivos YAML locais e um banco SQLite sob seu controle.</p>
+      <div class="grid-2">
+        <div class="box">
+          <h3>Fatos travados no perfil</h3>
+          <p>O redator só pode usar experiências, ferramentas e números declarados em <code>perfil.yaml</code>.</p>
+        </div>
+        <div class="box">
+          <h3>Interface web + CLI</h3>
+          <p>Painel com gráficos, edição de regras, preview HTML/PDF e modo <code>demo</code> 100% fictício.</p>
+        </div>
+        <div class="box">
+          <h3>Limites éticos claros</h3>
+          <p>Nunca burla CAPTCHA, testes de perfil ou criação de senha: marca <code>PENDENTE</code> para você.</p>
+        </div>
+        <div class="box">
+          <h3>Controle pelo celular</h3>
+          <p>Receba alertas e aprove vagas pelo Telegram ou pela rede segura com token.</p>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Privacidade em primeiro lugar · Dados locais</span>
+      <span>2 / 8</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 3: COMO FUNCIONA A PIPELINE -->
+  <section class="slide">
+    <div class="top-bar">
+      <div class="brand"><span class="brand-mark">AV</span><span>AutoVagas</span></div>
+      <span class="pill">03 · Pipeline</span>
+    </div>
+    <div class="content">
+      <h2>Como a pipeline funciona <span class="accent">de ponta a ponta</span></h2>
+      <p class="lead">Execução manual, agendada a cada X horas ou disparada pelo celular:</p>
+      <div class="grid-2">
+        <div class="box">
+          <span class="step-num">ETAPA 01 · BUSCA</span>
+          <h3>Fontes plugáveis públicas</h3>
+          <p>Gupy, Greenhouse e Lever sem login, respeitando <code>robots.txt</code>, limite de requisições e deduplicação por URL normalizada.</p>
+        </div>
+        <div class="box">
+          <span class="step-num">ETAPA 02 · FILTRO</span>
+          <h3>Regras determinísticas</h3>
+          <p>Filtra cidade, modalidade, empresas bloqueadas, idade máxima, tipos excluídos e palavras-chave por área.</p>
+        </div>
+        <div class="box">
+          <span class="step-num">ETAPA 03 · REDAÇÃO</span>
+          <h3>Currículo A4 sob medida</h3>
+          <p>Adapta objetivo, resumo e competências em HTML limpo e gera PDF opcional via Playwright Chromium.</p>
+        </div>
+        <div class="box">
+          <span class="step-num">ETAPA 04 · AUDITORIA</span>
+          <h3>Aprovação em 2 camadas</h3>
+          <p>Reprova qualquer alucinação para revisão humana ou marca <code>PRONTA</code> e notifica você na hora.</p>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Histórico completo salvo em SQLite</span>
+      <span>3 / 8</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 4: QUALQUER LLM -->
+  <section class="slide light">
+    <div class="top-bar">
+      <div class="brand"><span class="brand-mark">AV</span><span>AutoVagas</span></div>
+      <span class="pill">04 · Qualquer LLM</span>
+    </div>
+    <div class="content">
+      <h2>Zero vendor lock-in: <span class="accent">conecte qualquer provedor</span></h2>
+      <p class="lead">Escolha modelos diferentes para redator, auditor e extrator em <code>llm.yaml</code>, com retry, backoff e fallback automático.</p>
+      <div class="grid-3" style="margin-bottom: 24px;">
+        <div class="box">
+          <h3>OpenAI &amp; compatíveis</h3>
+          <p>OpenAI, OpenRouter, Groq, DeepSeek e LM Studio.</p>
+        </div>
+        <div class="box">
+          <h3>Anthropic &amp; Gemini</h3>
+          <p>Claude e Google Gemini via API oficial com chave em env.</p>
+        </div>
+        <div class="box">
+          <h3>Ollama &amp; CLI local</h3>
+          <p>Modelos 100% offline na sua máquina ou via stdin.</p>
+        </div>
+      </div>
+      <div class="code-card">
+        papeis:<br>
+        &nbsp;&nbsp;redator: [openai_padrao, ollama_local]<br>
+        &nbsp;&nbsp;auditor: [anthropic_auditor, gemini_exemplo]<br>
+        # Erro 401/403 falha rápido para o fallback; 429 aplica backoff
+      </div>
+    </div>
+    <div class="footer">
+      <span>Chaves nunca são gravadas em YAML</span>
+      <span>4 / 8</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 5: AUDITORIA ANTI-INVENÇÃO -->
+  <section class="slide">
+    <div class="top-bar">
+      <div class="brand"><span class="brand-mark">AV</span><span>AutoVagas</span></div>
+      <span class="pill">05 · Anti-Alucinação</span>
+    </div>
+    <div class="content">
+      <h2>Auditoria em <span class="accent">duas camadas</span> antes de aprovar</h2>
+      <p class="lead">Nenhum currículo vira <code>PRONTA</code> sem passar por regras rígidas + segundo modelo auditor.</p>
+      <ul class="list-big">
+        <li><strong>Camada 1 · Checagem determinística</strong><span>Bloqueia frases proibidas, verifica tamanho do resumo e detecta números, siglas e ferramentas (ex.: SAP, C#, PowerBI) ausentes do perfil.</span></li>
+        <li><strong>Camada 2 · Auditor LLM independente</strong><span>Compara cada afirmação contra os fatos do perfil e solicita até N rodadas de correção automática.</span></li>
+        <li><strong>Falhou? Vai para PENDENTE_REVISAO</strong><span>O painel destaca exatamente o motivo apontado pelas regras e pelo auditor para sua decisão final.</span></li>
+      </ul>
+    </div>
+    <div class="footer">
+      <span>Rastreabilidade total por vaga</span>
+      <span>5 / 8</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 6: CONTROLE PELO CELULAR -->
+  <section class="slide light">
+    <div class="top-bar">
+      <div class="brand"><span class="brand-mark">AV</span><span>AutoVagas</span></div>
+      <span class="pill">06 · No Celular</span>
+    </div>
+    <div class="content">
+      <h2>Gerencie e aprove vagas <span class="accent">de qualquer lugar</span></h2>
+      <p class="lead">A pipeline roda no seu computador e avisa no bolso quando precisa de você.</p>
+      <div class="grid-2">
+        <div class="box">
+          <h3>Bot do Telegram (long polling)</h3>
+          <p>Sem abrir portas no roteador e com whitelist obrigatória de <code>chat_id</code>. Comandos: <code>/status</code>, <code>/pendencias</code> com botões, <code>/vaga</code> (envia o PDF), <code>/aprovar</code>, <code>/rodar</code> e <code>/adicionar</code>.</p>
+        </div>
+        <div class="box">
+          <h3>Web responsiva + PWA</h3>
+          <p>Modo opcional <code>--rede</code> com token hash PBKDF2, cookie <code>HttpOnly</code> + <code>SameSite</code> e manifest para instalar na tela inicial via Tailscale ou rede local.</p>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Notificações: vaga pronta, pendência e erro de LLM</span>
+      <span>6 / 8</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 7: STACK & OPEN SOURCE -->
+  <section class="slide">
+    <div class="top-bar">
+      <div class="brand"><span class="brand-mark">AV</span><span>AutoVagas</span></div>
+      <span class="pill">07 · Stack &amp; Qualidade</span>
+    </div>
+    <div class="content">
+      <h2>Arquitetura enxuta, <span class="accent">testada com TDD</span></h2>
+      <p class="lead">Feito para ser simples de rodar, auditar e estender pela comunidade.</p>
+      <div class="grid-3">
+        <div class="box">
+          <h3>Backend</h3>
+          <p>Python 3.11+, FastAPI, Pydantic v2, Typer e SQLite local.</p>
+        </div>
+        <div class="box">
+          <h3>Frontend &amp; PDF</h3>
+          <p>Jinja2, HTMX, SVG nativo, CSS responsivo e Playwright opcional.</p>
+        </div>
+        <div class="box">
+          <h3>Confiabilidade</h3>
+          <p>Suíte pytest offline com mocks HTTP, cobertura &gt;= 85% e licença MIT.</p>
+        </div>
+      </div>
+    </div>
+    <div class="footer">
+      <span>Teste agora com dados fictícios: autovagas demo</span>
+      <span>7 / 8</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 8: CTA GITHUB -->
+  <section class="slide light">
+    <div class="top-bar">
+      <div class="brand"><span class="brand-mark">AV</span><span>AutoVagas</span></div>
+      <span class="pill">08 · Open Source</span>
+    </div>
+    <div class="content">
+      <h1>Código aberto.<br><span class="accent">Teste em 2 minutos.</span></h1>
+      <p class="lead">Clone o repositório, suba a demonstração fictícia e adapte às suas regras ou contribua com novas fontes de vagas.</p>
+      <div class="code-card" style="margin-bottom: 24px;">
+        pip install -e .<br>
+        autovagas demo --pasta ./demo<br>
+        autovagas app --pasta ./demo
+      </div>
+      <div class="cta-url">github.com/EzMorais/autovagas</div>
+    </div>
+    <div class="footer">
+      <span>Se curtiu, deixe uma estrela e abra um PR</span>
+      <span>8 / 8</span>
+    </div>
+  </section>
+
+</body>
+</html>
