@@ -17,7 +17,7 @@ from urllib.parse import quote, urlparse
 
 import uvicorn
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -53,8 +53,14 @@ from autovagas.llm.base import FakeLLM
 from autovagas.llm.factory import criar_llm_para_papel, criar_provedor
 from autovagas.notificacoes import Notificador
 from autovagas.pipeline import ResumoPipeline, rodar_pipeline
+from autovagas.telegram_bot import criar_telegram_se_configurado
 from autovagas.utils import normalizar_texto
 from autovagas.vagas import STATUS_VALIDOS, Vaga, extrair_vaga_texto
+from autovagas.web.auth import (
+    GerenciadorSessoes,
+    carregar_ou_criar_auth_rede,
+    verificar_token_rede,
+)
 
 _HOSTS_LOCAIS = {"127.0.0.1", "localhost", "testserver"}
 _METODOS_MUTACAO = {"POST", "PUT", "PATCH", "DELETE"}
@@ -96,6 +102,9 @@ class AppContext:
     saida_path: Path | None = None
     pipeline_state: PipelineState = field(default_factory=PipelineState)
     notificador: Notificador | None = None
+    modo_rede: bool = False
+    rede_token_hash: str = ""
+    sessoes: GerenciadorSessoes = field(default_factory=GerenciadorSessoes)
 
     def __post_init__(self) -> None:
         self.pasta_base = self.pasta_base.resolve()
@@ -313,6 +322,8 @@ def _resolver_caminho_arquivo(caminho_str: str, pasta_base: Path) -> Path | None
 def criar_app(ctx: AppContext | None = None) -> FastAPI:
     """Cria a instância FastAPI configurada para o diretório informado."""
     contexto = ctx or AppContext()
+    if contexto.modo_rede and not contexto.rede_token_hash:
+        raise ValueError("Modo --rede exige rede_token_hash configurado.")
     templates = Jinja2Templates(directory=str(_diretorio_templates()))
     app = FastAPI(title="AutoVagas", docs_url=None, redoc_url=None)
     app.state.ctx = contexto
@@ -346,6 +357,34 @@ def criar_app(ctx: AppContext | None = None) -> FastAPI:
                         status_code=403,
                     )
 
+        if contexto.modo_rede:
+            caminho = request.url.path
+            rotas_abertas = {"/login", "/manifest.webmanifest"}
+            if caminho not in rotas_abertas and not caminho.startswith("/static/"):
+                sid = request.cookies.get("autovagas_sessao")
+                auth_header = request.headers.get("authorization", "")
+                bearer = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+                autenticado = contexto.sessoes.valida(sid) or (
+                    bool(bearer) and verificar_token_rede(bearer, contexto.rede_token_hash)
+                )
+                if not autenticado:
+                    aceita = request.headers.get("accept", "")
+                    if request.method == "GET" and "text/html" in aceita:
+                        return templates.TemplateResponse(
+                            request,
+                            "web/login.html",
+                            {
+                                "request": request,
+                                "pagina": "login",
+                                "msg": "",
+                                "msg_tipo": "ok",
+                                "modo_rede": True,
+                                "erro": "",
+                            },
+                            status_code=401,
+                        )
+                    return JSONResponse({"detail": "Token de acesso obrigatório."}, status_code=401)
+
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "SAMEORIGIN"
@@ -359,9 +398,57 @@ def criar_app(ctx: AppContext | None = None) -> FastAPI:
             "request": request,
             "msg": msg,
             "msg_tipo": msg_tipo,
+            "modo_rede": contexto.modo_rede,
             **extras,
         }
         return templates.TemplateResponse(request, nome_template, dados)
+
+    @app.get("/manifest.webmanifest")
+    def pwa_manifest():
+        manifest_path = _diretorio_static() / "manifest.webmanifest"
+        return FileResponse(manifest_path, media_type="application/manifest+json")
+
+    @app.get("/login", response_class=HTMLResponse)
+    def login_get(request: Request):
+        if not contexto.modo_rede:
+            return RedirectResponse("/", status_code=303)
+        return render(request, "web/login.html", pagina="login", erro="")
+
+    @app.post("/login", response_class=HTMLResponse)
+    def login_post(request: Request, token: str = Form(...)):
+        if not contexto.modo_rede:
+            return RedirectResponse("/", status_code=303)
+        if not verificar_token_rede(token.strip(), contexto.rede_token_hash):
+            return templates.TemplateResponse(
+                request,
+                "web/login.html",
+                {
+                    "request": request,
+                    "pagina": "login",
+                    "msg": "",
+                    "msg_tipo": "err",
+                    "modo_rede": True,
+                    "erro": "Token inválido.",
+                },
+                status_code=401,
+            )
+        sid = contexto.sessoes.criar()
+        resp = RedirectResponse("/", status_code=303)
+        resp.set_cookie(
+            key="autovagas_sessao",
+            value=sid,
+            httponly=True,
+            samesite="lax",
+            path="/",
+        )
+        return resp
+
+    @app.post("/logout")
+    def logout_post(request: Request):
+        contexto.sessoes.revogar(request.cookies.get("autovagas_sessao"))
+        resp = RedirectResponse("/login", status_code=303)
+        resp.delete_cookie("autovagas_sessao", path="/")
+        return resp
 
     # ---------- Painel ----------
     @app.get("/", response_class=HTMLResponse)
@@ -1231,19 +1318,40 @@ def servir_app(
     pasta_base: Path = Path("."),
     port: int = 8765,
     abrir: bool = True,
+    rede: bool = False,
+    novo_token: bool = False,
 ) -> None:
-    """Sobe o servidor web local em 127.0.0.1 e opcionalmente abre o navegador."""
-    host = "127.0.0.1"
-    ctx = AppContext(pasta_base=pasta_base)
+    """Sobe o servidor web local em 127.0.0.1 (ou 0.0.0.0 com --rede e token obrigatório)."""
+    host = "0.0.0.0" if rede else "127.0.0.1"
+    token_hash = ""
+    if rede:
+        token_gerado, token_hash, criado = carregar_ou_criar_auth_rede(
+            pasta_base,
+            novo_token=novo_token,
+        )
+        print("AVISO: --rede ativo (0.0.0.0). Use somente em rede confiável ou via túnel (Tailscale/Cloudflare Tunnel).")
+        if criado and token_gerado:
+            print(f"Token de acesso em rede (mostrado apenas uma vez): {token_gerado}")
+        else:
+            print("Usando hash de token já salvo em dados/.rede_auth.json (use --novo-token para gerar outro).")
+
+    ctx = AppContext(pasta_base=pasta_base, modo_rede=rede, rede_token_hash=token_hash)
     _, regras, _ = _carregar_estado_configs(ctx)
+    bot_tg, notif_tg = criar_telegram_se_configurado(ctx.pasta_base)
+    if notif_tg is not None:
+        ctx.notificador = notif_tg
     agendador = AgendadorPipeline(pasta_base=ctx.pasta_base, notificador=ctx.notificador)
     if regras.agendador.ativo:
         agendador.iniciar_em_background()
+    if bot_tg is not None:
+        bot_tg.iniciar_em_background()
     fastapi_app = criar_app(ctx)
-    url = f"http://{host}:{port}/"
-    if abrir:
+    url = f"http://127.0.0.1:{port}/"
+    if abrir and not rede:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
         uvicorn.run(fastapi_app, host=host, port=port, log_level="warning")
     finally:
         agendador.parar()
+        if bot_tg is not None:
+            bot_tg.parar()

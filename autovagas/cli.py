@@ -17,6 +17,7 @@ from autovagas.fontes import construir_fontes
 from autovagas.hub import gerar_hub, servir_hub
 from autovagas.llm.factory import criar_llm_para_papel
 from autovagas.pipeline import EnviadorManual, rodar_pipeline
+from autovagas.telegram_bot import BotTelegram, criar_telegram_se_configurado
 from autovagas.vagas import extrair_vaga_texto
 from autovagas.web import servir_app
 
@@ -254,12 +255,14 @@ def agendar(
     """Executa o agendador automático da pipeline conforme regras.yaml."""
     import time
 
+    _, notif_tg = criar_telegram_se_configurado(pasta)
     ag = AgendadorPipeline(
         pasta_base=pasta,
         llm_override=llm,
         max_rodadas=max_rodadas,
         gerar_pdf=not sem_pdf,
         log_fn=typer.echo,
+        notificador=notif_tg,
     )
     if uma_vez:
         rodou = ag.executar_se_devido()
@@ -276,15 +279,53 @@ def agendar(
         typer.echo("Agendador encerrado.")
 
 
+@app.command()
+def telegram(
+    pasta: Path = typer.Option(Path("."), "--pasta", help="Pasta do projeto AutoVagas."),
+    uma_vez: bool = typer.Option(False, "--uma-vez", help="Executa apenas um ciclo de polling e encerra."),
+    llm: Optional[str] = typer.Option(None, "--llm", help="Override de provedor LLM (ex.: falso)."),
+) -> None:
+    """Inicia o bot do Telegram via long polling (token em AUTOVAGAS_TELEGRAM_TOKEN)."""
+    import os
+
+    regras_path = pasta / "regras.yaml"
+    regras = carregar_regras(regras_path) if regras_path.exists() else None
+    env_nome = regras.notificacoes.telegram_env if regras else "AUTOVAGAS_TELEGRAM_TOKEN"
+    token = os.environ.get(env_nome, "").strip()
+    if not token:
+        typer.echo(f"Variável de ambiente '{env_nome}' não definida.", err=True)
+        raise typer.Exit(code=1)
+
+    bot = BotTelegram(token=token, pasta_base=pasta, llm_override=llm, log_fn=typer.echo)
+    if uma_vez:
+        try:
+            qtd = bot.executar_ciclo_polling(timeout=1)
+            typer.echo(f"Telegram: {qtd} atualização(ões) processada(s).")
+        finally:
+            bot.parar()
+        return
+
+    typer.echo("Bot do Telegram AutoVagas em execução via long polling (Ctrl+C para encerrar)...")
+    try:
+        while True:
+            bot.executar_ciclo_polling(timeout=25)
+    except KeyboardInterrupt:
+        bot.parar()
+        typer.echo("Bot do Telegram encerrado.")
+
+
 @app.command("app")
 def iniciar_app(
     pasta: Path = typer.Option(Path("."), "--pasta", help="Pasta do projeto AutoVagas."),
-    port: int = typer.Option(8765, "--port", help="Porta do servidor local (127.0.0.1)."),
+    port: int = typer.Option(8765, "--port", help="Porta do servidor."),
     no_open: bool = typer.Option(False, "--no-open", help="Não abre o navegador automaticamente."),
+    rede: bool = typer.Option(False, "--rede", help="Liga em 0.0.0.0 com token obrigatório (use apenas em rede confiável ou túnel)."),
+    novo_token: bool = typer.Option(False, "--novo-token", help="Regenera o token de acesso em rede."),
 ) -> None:
-    """Inicia a interface web local completa do AutoVagas em http://127.0.0.1:<port>."""
-    typer.echo(f"AutoVagas App disponível em http://127.0.0.1:{port}/ (Ctrl+C para encerrar)")
-    servir_app(pasta_base=pasta, port=port, abrir=not no_open)
+    """Inicia a interface web do AutoVagas (127.0.0.1 por padrão, ou 0.0.0.0 com --rede)."""
+    destino = f"http://0.0.0.0:{port}/" if rede else f"http://127.0.0.1:{port}/"
+    typer.echo(f"AutoVagas App disponível em {destino} (Ctrl+C para encerrar)")
+    servir_app(pasta_base=pasta, port=port, abrir=not no_open, rede=rede, novo_token=novo_token)
 
 
 @app.command()
